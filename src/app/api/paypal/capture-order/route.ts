@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import paypal from '@paypal/checkout-server-sdk';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { Timestamp as AdminTimestamp } from 'firebase-admin/firestore';
@@ -175,17 +176,20 @@ export async function POST(req: NextRequest) {
     if (!adminUsersSnapshot.empty) {
       const notificationMessage = `Ново плащане за '${chosenPackage.name}' (${chosenPackage.price} EUR) за салон '${salonName}'.`;
 
-      const promises = adminUsersSnapshot.docs.map((adminDoc: any) => {
-        return adminDb.collection('notifications').add({
-          userId: adminDoc.id,
-          message: notificationMessage,
-          link: '/admin/payments',
-          read: false,
-          createdAt: AdminTimestamp.fromDate(new Date()),
-          type: 'new_payment_admin',
-          relatedEntityId: businessId,
-        });
-      });
+      const promises = adminUsersSnapshot.docs.map(
+        (adminDoc: QueryDocumentSnapshot) => {
+          return adminDb.collection('notifications').add({
+            userId: adminDoc.id,
+            message: notificationMessage,
+            link: '/admin/payments',
+            read: false,
+            createdAt: AdminTimestamp.fromDate(new Date()),
+            type: 'new_payment_admin',
+            relatedEntityId: businessId,
+          });
+        }
+      );
+
 
       await Promise.all(promises);
     }
