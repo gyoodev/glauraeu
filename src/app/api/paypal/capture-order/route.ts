@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import paypal from '@paypal/checkout-server-sdk';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { Timestamp as AdminTimestamp } from 'firebase-admin/firestore';
 import { addDays } from 'date-fns';
+import { QueryDocumentSnapshot, DocumentData } from 'firebase-admin/firestore';
 
 // ===== PayPal Config =====
 const clientId = process.env.PAYPAL_CLIENT_ID;
@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
       const notificationMessage = `Ново плащане за '${chosenPackage.name}' (${chosenPackage.price} EUR) за салон '${salonName}'.`;
 
       const promises = adminUsersSnapshot.docs.map(
-        (adminDoc: QueryDocumentSnapshot) => {
+        (adminDoc: QueryDocumentSnapshot<DocumentData>) => {
           return adminDb.collection('notifications').add({
             userId: adminDoc.id,
             message: notificationMessage,
