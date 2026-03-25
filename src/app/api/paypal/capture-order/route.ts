@@ -113,21 +113,29 @@ export async function POST(req: NextRequest) {
     const adminUsersSnapshot = await adminDb.collection('users').where('role', '==', 'admin').get();
 
     if (!adminUsersSnapshot.empty) {
-      const notificationMessage = `Ново плащане за '${chosenPackage.name}' (${chosenPackage.price} EUR) за салон '${salonName}'.`;
+      const notificationMessage =
+        'Ново плащане за промоция \'' +
+        chosenPackage.name +
+        '\' (' +
+        chosenPackage.price +
+        ' EUR) за салон \'' +
+        salonName +
+        '\' (ID: ' +
+        businessId +
+        ').';
 
-      const promises = adminUsersSnapshot.docs.map((adminDoc: QueryDocumentSnapshot) => {
-        return adminDb.collection('notifications').add({
-          userId: adminDoc.id,
-          message: notificationMessage,
-          link: '/admin/payments',
-          read: false,
-          createdAt: AdminTimestamp.fromDate(new Date()),
-          type: 'new_payment_admin',
-          relatedEntityId: businessId,
-        });
-      });
+      const adminNotificationsPromises = adminUsersSnapshot.docs.map(
+        (adminDoc: FirebaseFirestore.QueryDocumentSnapshot) => {
+          return db.collection('notifications').add({
+            userId: adminDoc.id,
+            message: notificationMessage,
+            createdAt: new Date(),
+            read: false,
+          });
+        }
+      );
 
-      await Promise.all(promises);
+      await Promise.all(adminNotificationsPromises);
     }
 
     return NextResponse.json({
