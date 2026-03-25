@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
-import { Timestamp as AdminTimestamp } from 'firebase-admin/firestore';
+import { Timestamp as AdminTimestamp, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { addDays } from 'date-fns';
-import { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
 // ===== Helpers =====
 async function getSubscriptionPrices() {
@@ -14,6 +13,7 @@ async function getSubscriptionPrices() {
 
     if (settingsDoc.exists && data?.businessPlusMonthlyPrice) {
       const monthlyPrice = data.businessPlusMonthlyPrice;
+
       return {
         monthlyPrice,
         yearlyPrice: parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
     ];
 
     const chosenPackage = promotionPackages.find((p) => p.id === packageId);
+
     if (!chosenPackage) {
       return NextResponse.json(
         { success: false, message: 'Invalid promotion package ID.' },
@@ -86,10 +87,14 @@ export async function POST(req: NextRequest) {
 
     // ===== Update Salon =====
     const salonRef = adminDb.collection('salons').doc(businessId);
-    await salonRef.update({ promotion: newPromotion });
+
+    await salonRef.update({
+      promotion: newPromotion,
+    });
 
     const salonDoc = await salonRef.get();
     const salonData = salonDoc.data();
+
     const salonName = salonDoc.exists ? salonData?.name : 'Неизвестен салон';
     const ownerId = salonDoc.exists ? salonData?.ownerId : null;
 
@@ -110,7 +115,10 @@ export async function POST(req: NextRequest) {
     });
 
     // ===== Notify Admins =====
-    const adminUsersSnapshot = await adminDb.collection('users').where('role', '==', 'admin').get();
+    const adminUsersSnapshot = await adminDb
+      .collection('users')
+      .where('role', '==', 'admin')
+      .get();
 
     if (!adminUsersSnapshot.empty) {
       const notificationMessage =
@@ -125,11 +133,11 @@ export async function POST(req: NextRequest) {
         ').';
 
       const adminNotificationsPromises = adminUsersSnapshot.docs.map(
-        (adminDoc: FirebaseFirestore.QueryDocumentSnapshot) => {
-          return db.collection('notifications').add({
+        (adminDoc: QueryDocumentSnapshot) => {
+          return adminDb.collection('notifications').add({
             userId: adminDoc.id,
             message: notificationMessage,
-            createdAt: new Date(),
+            createdAt: AdminTimestamp.fromDate(new Date()),
             read: false,
           });
         }
@@ -144,6 +152,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('Promotion creation error:', e);
+
     return NextResponse.json(
       {
         success: false,
