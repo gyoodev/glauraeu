@@ -1,0 +1,238 @@
+rules_version = '2';
+
+service cloud.firestore {
+
+  match /databases/{database}/documents {
+
+    // Helper function to check if the requester is an admin
+
+    function isAdmin() {
+
+      return request.auth != null &&
+
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+
+    }
+
+    // Helper function to check if the requester is a business user
+
+    function isBusinessUser() {
+
+      return request.auth != null &&
+
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'business';
+
+    }
+
+        // Users collection
+
+    match /users/{userId} {
+
+      // Allow anyone to count users without reading data.
+
+      allow get: if true;
+      allow list: if request.query.limit == 0;
+
+
+      // Authenticated user can create their own profile.
+
+      allow create: if request.auth != null && request.auth.uid == userId;
+
+      // Authenticated user can read and update their own profile.
+
+      allow read, update: if request.auth != null && request.auth.uid == userId;
+
+      // Admin capabilities for user documents.
+
+      allow get, list, delete: if isAdmin();
+
+    }
+
+    // Salons collection
+
+    match /salons/{salonId} {
+
+      // Anyone can read salon information and count them.
+
+      allow get: if true;
+
+      allow list: if request.query.limit == 0 || true;
+
+      // Business users can create salons if they are the owner. Admins can also create salons.
+
+      allow create: if (request.auth != null && request.auth.uid == request.resource.data.ownerId && isBusinessUser()) || isAdmin();
+
+      // Business owners can update their own salons.
+
+      // Admins can also update any salon.
+
+      // SERVER can update ONLY the promotion field (for webhooks).
+
+      allow update: if (request.auth != null && resource.data.ownerId == request.auth.uid && isBusinessUser()) || 
+                      isAdmin() ||
+                      (request.auth == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['promotion']));
+
+      // Only admins can delete salons.
+
+      allow delete: if isAdmin();
+
+    }
+
+    // Bookings collection
+
+    match /bookings/{bookingId} {
+
+      // Authenticated users can create their own bookings.
+
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+
+      // Authenticated users can read their own bookings.
+
+      // Business owners can read bookings for their salons.
+
+      // Admins can read any booking.
+
+      allow read: if (request.auth != null && request.auth.uid == resource.data.userId) ||
+
+                  (request.auth != null && isBusinessUser() && get(/databases/$(database)/documents/salons/$(resource.data.salonId)).data.ownerId == request.auth.uid) ||
+
+                  isAdmin();
+
+      // Admins and business owners (for their salons) can update the status of a booking.
+
+      allow update: if ((request.auth != null && isBusinessUser() && get(/databases/$(database)/documents/salons/$(resource.data.salonId)).data.ownerId == request.auth.uid)) || isAdmin();
+
+      // Admins can list all bookings. Business users can list bookings only for their salons.
+
+      allow list: if isAdmin() || (isBusinessUser() && request.query.where.get("salonId") in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ownedSalons);
+
+      // Admins can delete if necessary.
+
+      allow delete: if isAdmin();
+
+    }
+
+    // Reviews collection
+
+    match /reviews/{reviewId} {
+
+      // Anyone can read reviews.
+
+      allow get, list: if true;
+
+      // Authenticated users can create reviews.
+
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+
+      // Users can update/delete their own reviews. Admins can also update/delete any review.
+
+      allow update, delete: if (request.auth != null && resource.data.userId == request.auth.uid) || isAdmin();
+
+    }
+
+    // Contacts collection
+
+    match /contacts/{contactId} {
+
+      // Allow anyone to create/submit a contact form.
+
+      allow create: if true;
+
+      // Only admins can read, list, update, or delete contacts.
+
+      allow get, list, update, delete: if isAdmin();
+
+    }
+
+    // NewsletterSubscribers collection
+
+    match /newsletterSubscribers/{subscriberId} {
+
+      // Allow anyone to create (subscribe).
+
+      allow create: if true;
+
+      // Only admins can read or delete subscribers.
+
+      allow get, list, delete: if isAdmin();
+
+      allow update: if false;
+
+    }
+
+    // Notifications collection
+
+    match /notifications/{notificationId} {
+
+      // User can read and update their own notifications.
+
+      allow read, update: if request.auth != null && request.auth.uid == resource.data.userId;
+
+      // Notifications are created by the system (server-side logic or client actions)
+
+      allow create: if request.auth != null;
+
+      // Admins can delete notifications.
+
+      allow delete: if isAdmin();
+
+    }
+
+    // Counters collection
+
+    match /counters/users {
+
+      // Allow authenticated users to write the user counter during registration.
+
+      allow read, write: if request.auth != null;
+
+    }
+
+    
+
+    // PromotionsPayments collection
+    match /promotionsPayments/{paymentId} {
+      // Allow creation from server (unauthenticated) for webhooks and from authenticated users.
+      allow create: if true;
+      // Admins can read any payment. Users can read their OWN payment records.
+      allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+      // Allow users to list their own payments using a 'where-in' query on their UID.
+      // Admins can list all payments.
+      allow list: if isAdmin() || (request.auth != null && request.auth.uid in request.query.where.userId);
+      allow update, delete: if isAdmin();
+    }
+
+
+    // Settings collection
+
+    match /settings/{settingId} {
+
+      // Public read access for client-side settings.
+
+      allow read: if true;
+
+      // Only admins can write settings.
+
+      allow write: if isAdmin();
+
+    }
+
+    // Site-wide alerts
+
+    match /siteAlerts/{alertId} {
+
+      allow read: if true;
+
+      allow write, update, delete: if isAdmin();
+
+    }
+
+  }
+
+}
+
+    

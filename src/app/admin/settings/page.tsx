@@ -1,0 +1,135 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, firestore } from '@/lib/firebase';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { SystemStatusValue } from '@/types';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+
+export const dynamic = "force-dynamic";
+
+export default function AdminSettingsPage() {
+  const [siteName, setSiteName] = useState('');
+  const [siteKeywords, setSiteKeywords] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [siteDescription, setSiteDescription] = useState('');
+  const [canonicalUrl, setCanonicalUrl] = useState('');
+  const [siteAuthor, setSiteAuthor] = useState('');
+  const [systemStatus, setSystemStatus] = useState<SystemStatusValue>('operational');
+  const [businessPlusMonthlyPrice, setBusinessPlusMonthlyPrice] = useState<number>(15);
+  const [loading, setLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchSettings = async () => {
+      if (!firestore) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        const settingsDocRef = doc(firestore, 'settings', 'websiteSettings');
+        const docSnap = await getDoc(settingsDocRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setSiteName(data.siteName || '');
+          setSiteKeywords(data.siteKeywords || '');
+          setSiteDescription(data.siteDescription || '');
+          setCanonicalUrl(data.canonicalUrl || '');
+          setSiteAuthor(data.siteAuthor || '');
+          setAdminEmail(data.adminEmail || '');
+          setSystemStatus(data.systemStatus?.status || 'operational');
+          setBusinessPlusMonthlyPrice(data.businessPlusMonthlyPrice || 15);
+        }
+      } catch (error) {
+        console.error('Error fetching settings:', error);
+        toast({ title: "Грешка", description: "Неуспешно зареждане на настройките.", variant: "destructive" });
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchSettings();
+  }, [toast]);
+
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault(); 
+    if (!firestore) return;
+    setIsSaving(true);
+    const settingsToSave = {
+      siteName,
+      siteDescription,
+      siteKeywords,
+      siteAuthor,
+      canonicalUrl,
+      adminEmail,
+      systemStatus: {
+        status: systemStatus,
+        updatedAt: new Date().toISOString(),
+      },
+      businessPlusMonthlyPrice: Number(businessPlusMonthlyPrice) || 15,
+    };
+
+    try {
+      const settingsDocRef = doc(firestore, 'settings', 'websiteSettings');
+      await setDoc(settingsDocRef, settingsToSave, { merge: true });
+      toast({ title: "Успех", description: "Настройките са запазени успешно." });
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      toast({ title: "Грешка", description: "Неуспешно запазване на настройките.", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (loading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;
+
+  return (
+    <div className="space-y-8">
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle>Настройки на сайта</CardTitle>
+           <CardDescription>Управлявайте глобалните конфигурации оттук.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <form onSubmit={handleSaveSettings} className="space-y-6">
+              <div className="space-y-2 p-4 border rounded-lg">
+                 <Label htmlFor="systemStatus">Текущ статус на системата</Label>
+                <Select value={systemStatus} onValueChange={(value: SystemStatusValue) => setSystemStatus(value)}>
+                  <SelectTrigger id="systemStatus"><SelectValue placeholder="Избери статус" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="operational">Нормален</SelectItem>
+                    <SelectItem value="degraded">Натовареност</SelectItem>
+                    <SelectItem value="maintenance">Поддръжка</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2 p-4 border rounded-lg">
+                 <Label htmlFor="businessPlusMonthlyPrice">Месечна цена за Business+ (EUR)</Label>
+                 <Input id="businessPlusMonthlyPrice" type="number" value={businessPlusMonthlyPrice} onChange={(e) => setBusinessPlusMonthlyPrice(Number(e.target.value))} step="0.01" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label htmlFor="siteName">Име на сайта</Label><Input id="siteName" value={siteName} onChange={e => setSiteName(e.target.value)} /></div>
+                <div className="space-y-2"><Label htmlFor="adminEmail">Имейл на администратора</Label><Input id="adminEmail" type="email" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} /></div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label htmlFor="siteDescription">Описание</Label><Input id="siteDescription" value={siteDescription} onChange={e => setSiteDescription(e.target.value)} /></div>
+                <div className="space-y-2"><Label htmlFor="siteAuthor">Автор</Label><Input id="siteAuthor" value={siteAuthor} onChange={e => setSiteAuthor(e.target.value)} /></div>
+              </div>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Запази промените
+              </Button>
+            </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

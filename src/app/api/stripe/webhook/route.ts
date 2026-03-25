@@ -1,0 +1,187 @@
+
+import { NextRequest, NextResponse } from 'next/server';
+import Stripe from 'stripe';
+import { stripe } from '@/lib/stripe';
+import { adminDb } from '@/lib/firebaseAdmin';
+import { Timestamp as AdminTimestamp } from 'firebase-admin/firestore';
+import type { Promotion, UserProfile } from '@/types';
+import { addDays } from 'date-fns';
+
+const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+async function getSubscriptionPrices() {
+    if (!adminDb) {
+        console.error("Stripe Webhook: Firebase Admin SDK not initialized.");
+        return { monthlyPrice: 15, yearlyPrice: 162 };
+    }
+    const settingsDoc = await adminDb.collection('settings').doc('websiteSettings').get();
+    const settingsData = settingsDoc.data();
+
+    if (settingsDoc.exists && settingsData?.businessPlusMonthlyPrice) {
+        const monthlyPrice = settingsData.businessPlusMonthlyPrice;
+        return {
+            monthlyPrice: monthlyPrice,
+            yearlyPrice: parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+        };
+    }
+    return { monthlyPrice: 15, yearlyPrice: 162 };
+}
+
+export async function POST(req: NextRequest) {
+    const body = await req.text();
+    const signature = req.headers.get('Stripe-Signature') as string;
+
+    if (!webhookSecret) {
+        console.error('Stripe Webhook Secret is not configured.');
+        return NextResponse.json({ error: 'Webhook secret is not configured.' }, { status: 500 });
+    }
+    if (!adminDb) {
+        console.error('Stripe Webhook: Firebase Admin DB is not initialized.');
+        return NextResponse.json({ error: 'Server configuration error.' }, { status: 500 });
+    }
+
+    let event: Stripe.Event;
+
+    try {
+        event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+    } catch (err: any) {
+        console.error(`Webhook signature verification failed: ${err.message}`);
+        return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 });
+    }
+
+    if (event.type === 'checkout.session.completed') {
+        const session = event.data.object as Stripe.Checkout.Session;
+        
+        try {
+            const { firebaseUID: userId, packageId, businessId } = session.metadata || {};
+
+            if (!userId || !packageId) {
+                console.error('Webhook Error: Missing firebaseUID or packageId in session metadata.', session.metadata);
+                return NextResponse.json({ error: 'Missing metadata in session.' }, { status: 400 });
+            }
+
+            const userRef = adminDb.collection('users').doc(userId);
+            const userDoc = await userRef.get();
+            const userData = userDoc.data() as UserProfile | undefined;
+
+            const { monthlyPrice, yearlyPrice } = await getSubscriptionPrices();
+            const promotionPackages = {
+                '7days': { name: 'Сребърен план', durationDays: 7, price: 5, type: 'one_time' },
+                '30days': { name: 'Златен план', durationDays: 30, price: 15, type: 'one_time' },
+                '90days': { name: 'Диамантен план', durationDays: 90, price: 35, type: 'one_time' },
+                'business_plus_monthly': { name: 'Glaura Бизнес+ (Месечен)', durationDays: 30, price: monthlyPrice, type: 'subscription' },
+                'business_plus_yearly': { name: 'Glaura Бизнес+ (Годишен)', durationDays: 365, price: yearlyPrice, type: 'subscription' }
+            };
+
+            const chosenPackage = promotionPackages[packageId as keyof typeof promotionPackages];
+            if (!chosenPackage) {
+                console.error(`Webhook Error: Invalid packageId "${packageId}" received.`);
+                return NextResponse.json({ error: 'Invalid package ID.' }, { status: 400 });
+            }
+            
+            const now = new Date();
+            const salonRef = businessId ? adminDb.collection('salons').doc(businessId) : null;
+            
+            // Handle one-time promotion payments for a specific business
+            if (chosenPackage.type === 'one_time' && salonRef) {
+                const expiryDate = addDays(now, chosenPackage.durationDays);
+                const salonDoc = await salonRef.get();
+                const salonName = salonDoc?.exists ? salonDoc.data()?.name : 'Неизвестен салон';
+                const newPromotion: Promotion = {
+                    isActive: true, packageId, packageName: chosenPackage.name,
+                    purchasedAt: AdminTimestamp.fromDate(now),
+                    expiresAt: expiryDate.toISOString(),
+                    paymentMethod: 'stripe', transactionId: session.id, type: 'one_time',
+                };
+                await salonRef.update({ promotion: newPromotion });
+
+                await adminDb.collection('promotionsPayments').add({
+                    businessId: businessId,
+                    businessName: salonName,
+                    promotionId: packageId,
+                    promotionDetails: chosenPackage.name,
+                    amount: (session.amount_total || 0) / 100,
+                    currency: session.currency || 'eur',
+                    status: 'completed',
+                    paymentMethod: 'stripe',
+                    transactionId: session.id,
+                    createdAt: AdminTimestamp.fromMillis(event.created * 1000),
+                    userId: userId,
+                    ownerName: userData?.name,
+                    ownerEmail: userData?.email,
+                    type: 'one_time',
+                    stripeCustomerId: session.customer as string,
+                });
+            } 
+            // Handle subscription payments for the user (Business+)
+            else if (chosenPackage.type === 'subscription' && session.subscription) {
+                const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
+                const expiryDate = new Date(subscription.current_period_end * 1000);
+
+                await userRef.update({
+                    role: 'business+',
+                    businessPlusExpiresAt: expiryDate.toISOString(),
+                });
+
+                await adminDb.collection('subscriptions').doc(subscription.id).set({
+                    userId: userId,
+                    stripeCustomerId: subscription.customer as string,
+                    stripeSubscriptionId: subscription.id,
+                    status: subscription.status,
+                    planId: packageId,
+                    planName: chosenPackage.name,
+                    currentPeriodStart: AdminTimestamp.fromMillis(subscription.current_period_start * 1000),
+                    currentPeriodEnd: AdminTimestamp.fromMillis(subscription.current_period_end * 1000),
+                    createdAt: AdminTimestamp.fromMillis(subscription.created * 1000),
+                    paymentProvider: 'stripe',
+                }, { merge: true });
+
+                // Also log this subscription activation as a payment
+                await adminDb.collection('promotionsPayments').add({
+                    businessId: null,
+                    businessName: `Абонамент за ${userData?.name}`,
+                    promotionId: packageId,
+                    promotionDetails: chosenPackage.name,
+                    amount: (session.amount_total || 0) / 100,
+                    currency: session.currency || 'eur',
+                    status: 'completed',
+                    paymentMethod: 'stripe',
+                    transactionId: session.id,
+                    createdAt: AdminTimestamp.fromMillis(event.created * 1000),
+                    userId: userId,
+                    ownerName: userData?.name,
+                    ownerEmail: userData?.email,
+                    type: 'subscription',
+                    stripeCustomerId: session.customer as string,
+                });
+            }
+
+            console.log(`Successfully processed Stripe session ${session.id}.`);
+        } catch (dbError) {
+            console.error('Webhook database processing error:', dbError);
+            return NextResponse.json({ error: 'Database update failed after payment.' }, { status: 500 });
+        }
+    }
+
+    if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
+        const subscription = event.data.object as Stripe.Subscription;
+        const subscriptionRef = adminDb.collection('subscriptions').doc(subscription.id);
+        await subscriptionRef.update({ status: subscription.status });
+
+        if (subscription.status === 'canceled' || subscription.status === 'unpaid') {
+            const subscriptionDoc = await subscriptionRef.get();
+            if (subscriptionDoc.exists) {
+                const userId = subscriptionDoc.data()?.userId;
+                if (userId) {
+                    const userRef = adminDb.collection('users').doc(userId);
+                    await userRef.update({
+                        role: 'business',
+                        businessPlusExpiresAt: null
+                    });
+                }
+            }
+        }
+    }
+
+    return NextResponse.json({ received: true });
+}

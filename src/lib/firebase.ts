@@ -1,0 +1,259 @@
+
+import { initializeApp, getApps, getApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  query,
+  where,
+  getDocs,
+  orderBy,
+  updateDoc,
+  limit,
+  serverTimestamp,
+  doc,
+  getDoc,
+  type FieldValue,
+  arrayRemove,
+  arrayUnion,
+  type Firestore,
+} from 'firebase/firestore';
+import type { UserProfile, Service, Booking, Notification, NotificationType, NewsletterSubscriber, Payment } from '@/types';
+import { mapUserProfile, mapBooking, mapNotification, mapNewsletterSubscriber, mapPayment } from '@/lib/mappers';
+import { format } from 'date-fns';
+
+const firebaseConfig: FirebaseOptions = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
+};
+
+const isFirebaseConfigured =
+  !!firebaseConfig.apiKey &&
+  !!firebaseConfig.authDomain &&
+  !!firebaseConfig.projectId;
+
+let app: FirebaseApp | undefined;
+let authInstance: Auth;
+let firestoreInstance: Firestore;
+
+if (typeof window !== 'undefined' && isFirebaseConfigured) {
+  try {
+    app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+    authInstance = getAuth(app);
+    firestoreInstance = getFirestore(app);
+  } catch (error) {
+    console.error("Firebase initialization failed:", error);
+    authInstance = {} as Auth;
+    firestoreInstance = {} as Firestore;
+  }
+} else {
+  authInstance = {} as Auth;
+  firestoreInstance = {} as Firestore;
+}
+
+export const createBooking = async (bookingDetails: {
+  salonId: string;
+  salonName: string;
+  salonOwnerId?: string;
+  userId: string;
+  service: Service;
+  date: string;
+  time: string;
+  clientName: string; 
+  clientEmail: string; 
+  clientPhoneNumber: string; 
+  salonAddress?: string;
+  salonPhoneNumber?: string;
+}) => {
+  if (!firestoreInstance || !isFirebaseConfigured || typeof window === 'undefined') throw new Error("Firebase not initialized.");
+  try {
+    const userProfile = await getUserProfile(bookingDetails.userId);
+    const clientName = userProfile?.name || bookingDetails.clientName;
+    const clientEmail = userProfile?.email || bookingDetails.clientEmail;
+    const clientPhoneNumber = userProfile?.phoneNumber || bookingDetails.clientPhoneNumber;
+
+    const { categoryIcon, ...serviceToStore } = bookingDetails.service;
+
+    const bookingDataForFirestore = {
+      salonId: bookingDetails.salonId,
+      salonName: bookingDetails.salonName,
+      salonOwnerId: bookingDetails.salonOwnerId,
+      userId: bookingDetails.userId,
+      serviceId: bookingDetails.service.id,
+      serviceName: bookingDetails.service.name,
+      date: bookingDetails.date,
+      time: bookingDetails.time,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      clientName: clientName,
+      clientEmail: clientEmail,
+      clientPhoneNumber: clientPhoneNumber,
+      salonAddress: bookingDetails.salonAddress,
+      salonPhoneNumber: bookingDetails.salonPhoneNumber,
+      service: serviceToStore,
+    };
+
+    const docRef = await addDoc(collection(firestoreInstance, 'bookings'), bookingDataForFirestore as any);
+    
+    const salonRef = doc(firestoreInstance, 'salons', bookingDetails.salonId);
+    const dateKey = format(new Date(bookingDetails.date), 'yyyy-MM-dd');
+    await updateDoc(salonRef, {
+        [`availability.${dateKey}`]: arrayUnion(bookingDetails.time)
+    });
+
+    return docRef.id;
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getUserBookings = async (userId: string): Promise<Booking[]> => {
+  if (!firestoreInstance || !userId || !isFirebaseConfigured || typeof window === 'undefined') return [];
+  try {
+    const q = query(
+      collection(firestoreInstance, 'bookings'),
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc')
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(docSnap => mapBooking({ id: docSnap.id, ...docSnap.data() }));
+  } catch (e) {
+    return [];
+  }
+};
+
+export const getUserPayments = async (userId: string): Promise<Payment[]> => {
+  if (!firestoreInstance || !userId || !isFirebaseConfigured || typeof window === 'undefined') return [];
+  try {
+    const q = query(
+      collection(firestoreInstance, 'promotionsPayments'),
+      where('userId', 'in', [userId]),
+      orderBy('createdAt', 'desc')
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(docSnap => mapPayment(docSnap.data(), docSnap.id));
+  } catch (e) {
+    return [];
+  }
+};
+
+export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
+  if (!firestoreInstance || !userId || !isFirebaseConfigured || typeof window === 'undefined') return null;
+  try {
+    const userDocRef = doc(firestoreInstance, 'users', userId);
+    const userDocSnap = await getDoc(userDocRef);
+    if (userDocSnap.exists()) {
+      return mapUserProfile(userDocSnap.data(), userDocSnap.id);
+    }
+    return null;
+  } catch (e) {
+    return null;
+  }
+};
+
+export const updateUserRole = async (userId: string, role: UserProfile['role']) => {
+  if (!firestoreInstance || !isFirebaseConfigured || typeof window === 'undefined') throw new Error("Firebase not initialized.");
+  try {
+    const userDocRef = doc(firestoreInstance, 'users', userId);
+    await updateDoc(userDocRef, { role });
+  } catch (error) {
+    throw error;
+  }
+};
+
+export const getUserNotifications = async (userId: string): Promise<Notification[]> => {
+  if (!firestoreInstance || !userId || !isFirebaseConfigured || typeof window === 'undefined') return [];
+  try {
+    const q = query(
+      collection(firestoreInstance, 'notifications'),
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(20)
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(docSnap => mapNotification({ id: docSnap.id, ...docSnap.data() }));
+  } catch (e) {
+    return [];
+  }
+};
+
+export const markNotificationAsRead = async (notificationId: string): Promise<void> => {
+  if (!firestoreInstance || !notificationId || !isFirebaseConfigured || typeof window === 'undefined') return;
+  try {
+    const notificationRef = doc(firestoreInstance, 'notifications', notificationId);
+    await updateDoc(notificationRef, { read: true });
+  } catch (e) {}
+};
+
+export const markAllUserNotificationsAsRead = async (userId: string): Promise<void> => {
+  if (!firestoreInstance || !userId || !isFirebaseConfigured || typeof window === 'undefined') return;
+  try {
+    const q = query(
+      collection(firestoreInstance, 'notifications'),
+      where('userId', '==', userId),
+      where('read', '==', false)
+    );
+    const querySnapshot = await getDocs(q);
+    const batchPromises = querySnapshot.docs.map((docSnap) => 
+        updateDoc(doc(firestoreInstance, 'notifications', docSnap.id), { read: true })
+    );
+    if (batchPromises.length > 0) {
+      await Promise.all(batchPromises);
+    }
+  } catch (e) {}
+};
+
+export async function subscribeToNewsletter(email: string): Promise<{ success: boolean; message: string }> {
+  if (!firestoreInstance || !email || !isFirebaseConfigured || typeof window === 'undefined') {
+    return { success: false, message: 'Инициализация или имейл липсват.' };
+  }
+  try {
+    const subscribersCollectionRef = collection(firestoreInstance, 'newsletterSubscribers');
+    const q = query(subscribersCollectionRef, where('email', '==', email.toLowerCase()));
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+      return { success: false, message: 'Този имейл вече е абониран за нашия бюлетин.' };
+    }
+
+    await addDoc(collection(firestoreInstance, 'newsletterSubscribers'), {
+      email: email.toLowerCase(),
+      subscribedAt: serverTimestamp(),
+    });
+    return { success: true, message: 'Вие се абонирахте успешно!' };
+  } catch (e) {
+    return { success: false, message: 'Възникна грешка при абонирането. Моля, опитайте отново.' };
+  }
+}
+
+export async function getNewsletterSubscribers(): Promise<NewsletterSubscriber[]> {
+  if (!firestoreInstance || !isFirebaseConfigured || typeof window === 'undefined') return [];
+  try {
+    const subscribersRef = collection(firestoreInstance, 'newsletterSubscribers');
+    const q = query(subscribersRef, orderBy('subscribedAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(docSnap => mapNewsletterSubscriber({ id: docSnap.id, ...docSnap.data() }));
+  } catch (e) {
+    return [];
+  }
+}
+
+export async function getNewsletterSubscriptionStatus(email: string): Promise<boolean> {
+  if (!firestoreInstance || !email || !isFirebaseConfigured || typeof window === 'undefined') return false;
+  try {
+    const subscribersRef = collection(firestoreInstance, 'newsletterSubscribers');
+    const q = query(subscribersRef, where('email', '==', email), limit(1));
+    const querySnapshot = await getDocs(q);
+    return !querySnapshot.empty;
+  } catch (e) {
+    return false;
+  }
+}
+
+export { app, authInstance as auth, firestoreInstance as firestore, isFirebaseConfigured };

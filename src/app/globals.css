@@ -1,0 +1,139 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%; /* White */
+    --foreground: 240 10% 10%; /* Dark Gray */
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 10%;
+
+    --primary: 260 85% 65%; /* New Admin Purple Accent */
+    --primary-foreground: 0 0% 100%; /* White for text on new primary */
+
+    --secondary: 240 5% 96%; /* Lighter gray for backgrounds like main content area */
+    --secondary-foreground: 240 10% 25%; /* Text for secondary */
+
+    --muted: 240 5% 90%; /* Slightly darker muted gray */
+    --muted-foreground: 240 5% 45%; /* Muted text */
+
+    --accent: 330 85% 70%; /* Vibrant Pink - can be used for other accents if needed */
+    --accent-foreground: 330 50% 25%;
+
+    --destructive: 0 80% 65%; /* Softer red/coral */
+    --destructive-foreground: 0 0% 100%; /* White */
+
+    --border: 240 5% 88%; /* Light cool gray border */
+    --input: 240 5% 97%; /* Very light gray for input backgrounds */
+    --ring: 260 85% 70%; /* Ring color based on new primary */
+    
+
+    --radius: 0.5rem;
+
+    /* Admin Panel Specific Colors from Image */
+    --admin-sidebar-background: 0 0% 100%; /* White sidebar */
+    --admin-sidebar-foreground: 240 10% 30%;
+    --admin-sidebar-active-background: 260 85% 97%; /* Light purple for active item bg */
+    --admin-sidebar-active-foreground: var(--primary); /* Main purple for active item text/icon */
+    
+    --admin-topbar-background: 0 0% 100%; /* White top bar */
+    --admin-content-background: 240 5% 98%; /* Very light gray for main content (slightly different from secondary) */
+
+    --stat-green: 145 63% 42%;
+    --stat-green-light: 145 63% 95%;
+    --stat-blue: 217 91% 55%;
+    --stat-blue-light: 217 91% 95%;
+    --stat-orange: 30 100% 50%;
+    --stat-orange-light: 30 100% 95%;
+
+     /* Chart Colors */
+    --chart-1: 260 85% 65%; /* Primary */
+    --chart-2: 145 63% 42%; /* Green */
+    --chart-3: 30 100% 50%; /* Orange */
+    --chart-4: 217 91% 55%; /* Blue */
+    --chart-5: 330 85% 70%; /* Accent */
+  }
+
+  .dark {
+    --background: 240 10% 10%;
+    --foreground: 0 0% 95%;
+
+    --card: 240 10% 12%;
+    --card-foreground: 0 0% 95%;
+
+    --popover: 240 10% 12%;
+    --popover-foreground: 0 0% 95%;
+
+    --primary: 260 85% 70%; /* Brighter Admin Purple for Dark Mode */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 10% 15%; /* Darker gray for secondary bg */
+    --secondary-foreground: 0 0% 80%;
+
+    --muted: 240 10% 20%;
+    --muted-foreground: 0 0% 60%;
+
+    --accent: 330 80% 65%;
+    --accent-foreground: 0 0% 95%;
+
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 0 0% 95%;
+
+    --border: 240 10% 25%;
+    --input: 240 10% 18%;
+    --ring: 260 85% 65%;
+    
+    /* Admin Panel Dark Specific Colors */
+    --admin-sidebar-background: 240 10% 13%; 
+    --admin-sidebar-foreground: 0 0% 80%;
+    --admin-sidebar-active-background: 260 85% 20%; 
+    --admin-sidebar-active-foreground: var(--primary);
+    
+    --admin-topbar-background: 240 10% 12%; 
+    --admin-content-background: 240 10% 9%; 
+
+    --stat-green: 145 50% 55%;
+    --stat-green-light: 145 50% 15%;
+    --stat-blue: 217 70% 60%;
+    --stat-blue-light: 217 70% 18%;
+    --stat-orange: 30 80% 55%;
+    --stat-orange-light: 30 80% 16%;
+
+     /* Chart Colors */
+    --chart-1: 260 85% 70%;
+    --chart-2: 145 50% 55%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 217 70% 60%;
+    --chart-5: 330 80% 65%;
+  }
+}
+
+body {
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer utilities {
+  @keyframes rotate-border {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  @keyframes glowing-border {
+    from {
+      background-position: 0 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+
+  .animate-rotate-border {
+    animation: rotate-border 4s linear infinite;
+  }
+}
