@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  PayPalHttpClient,
-  SandboxEnvironment,
-  LiveEnvironment,
-  OrdersCreateRequest,
+  Client,
+  Environment,
+  OrdersController,
+  CheckoutPaymentIntent,
 } from "@paypal/paypal-server-sdk";
 import { adminDb } from "@/lib/firebaseAdmin";
 
@@ -12,20 +12,22 @@ const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
 const paypalMode = process.env.PAYPAL_ENVIRONMENT || "sandbox";
 
 // ===== PayPal Environment =====
-const getEnvironment = () => {
+const getClient = () => {
   if (!clientId || !clientSecret) {
     throw new Error("PayPal credentials missing");
   }
 
-  if (paypalMode === "live") {
-    return new LiveEnvironment(clientId, clientSecret);
-  }
+  const environment =
+    paypalMode === "live" ? Environment.Production : Environment.Sandbox;
 
-  return new SandboxEnvironment(clientId, clientSecret);
-};
-
-const getClient = () => {
-  return new PayPalHttpClient(getEnvironment());
+  return new Client({
+    clientCredentialsAuthCredentials: {
+      oAuthClientId: clientId,
+      oAuthClientSecret: clientSecret,
+    },
+    timeout: 0,
+    environment: environment,
+  });
 };
 
 // ===== Prices =====
@@ -110,31 +112,29 @@ export async function POST(req: NextRequest) {
 
     // ===== PayPal Request =====
     const client = getClient();
+    const ordersController = new OrdersController(client);
 
-    const request = new OrdersCreateRequest();
-
-    request.prefer("return=representation");
-
-    request.requestBody({
-      intent: "CAPTURE",
-      purchase_units: [
-        {
-          amount: {
-            currency_code: currency,
-            value: finalAmount,
+    const { result } = await ordersController.createOrder({
+      body: {
+        intent: CheckoutPaymentIntent.Capture,
+        purchaseUnits: [
+          {
+            amount: {
+              currencyCode: currency,
+              value: finalAmount,
+            },
+            customId: packageId,
+            referenceId: businessId,
+            description: finalDescription,
           },
-          custom_id: packageId,
-          reference_id: businessId,
-          description: finalDescription,
-        },
-      ],
+        ],
+      },
+      prefer: "return=representation",
     });
-
-    const order = await client.execute(request);
 
     return NextResponse.json({
       success: true,
-      orderID: order.result.id,
+      orderID: result.id,
     });
   } catch (e: any) {
     console.error("PayPal Create Order Error:", e);
