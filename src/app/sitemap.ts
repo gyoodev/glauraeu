@@ -38,7 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const q = salonsCollectionRef.where('status', '==', 'approved');
     const querySnapshot = await q.get();
 
-    const salonUrls = querySnapshot.docs.map((doc) => {
+    const salonUrls = querySnapshot.docs.map((doc: any) => {
       // Using a mapper function is a good practice
       const salonData = mapSalon(doc.data(), doc.id);
       const salonName = salonData.name || ''; // Ensure salonName is not undefined
