@@ -284,15 +284,31 @@ export default function PromoteBusinessPage() {
                                         }
                                     }}
                                     onApprove={async (data, actions) => {
-                                        toast({
-                                            title: "Обработка на плащането",
-                                            description: "Вашето плащане се обработва. Моля, изчакайте няколко секунди...",
-                                        });
-                                        // The webhook will handle the capture and fulfillment.
-                                        // We just need to inform the user and potentially redirect them.
-                                        setIsProcessing(null);
-                                        // Redirect to a confirmation/thank you page, or back to the manage page
-                                        router.push('/business/manage'); 
+                                        try {
+                                            const res = await fetch('/api/paypal/capture-order', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({
+                                                    transactionId: data.orderID,
+                                                    packageId: pkg.id,
+                                                    businessId: businessId,
+                                                })
+                                            });
+                                            const captureData = await res.json();
+                                            if (!captureData.success) {
+                                                throw new Error(captureData.message || 'Възникна грешка при потвърждаване.');
+                                            }
+                                            toast({
+                                                title: "Успешено плащане",
+                                                description: "Промоцията беше активирана успешно!",
+                                            });
+                                            router.push('/business/manage');
+                                        } catch (err: any) {
+                                            console.error("Capture Error:", err);
+                                            toast({ title: "Грешка", description: err.message, variant: "destructive" });
+                                        } finally {
+                                            setIsProcessing(null);
+                                        }
                                     }}
                                     onError={(err) => {
                                         console.error("PayPal Buttons Error:", err);

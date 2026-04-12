@@ -18,11 +18,13 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from '@/lib/utils';
 import { format, isFuture } from 'date-fns';
 import { bg } from 'date-fns/locale';
+import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js";
 
 // Disable SSG for this page to prevent build-time Firebase errors and ensure user context is available
 export const dynamic = "force-dynamic";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
+const PAYPAL_CURRENCY = "EUR";
 
 const features = [
   { text: 'Разширена статистика и анализи', icon: <BarChart2 className="h-5 w-5 text-primary" /> },
@@ -46,6 +48,7 @@ interface PaymentDetails {
 function BusinessPlusContent() {
   const { toast } = useToast();
   const searchParams = useSearchParams();
+  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID;
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -303,16 +306,97 @@ function BusinessPlusContent() {
           </p>
         </CardContent>
 
-        <CardFooter className="p-8 bg-muted/30">
+        <CardFooter className="p-8 bg-muted/30 flex-col gap-4">
           {isPlanActive ? (
              <Button size="lg" className="w-full text-lg py-7 shadow-lg" disabled>
                 Абонаментът е активен
              </Button>
           ) : (
-             <Button onClick={handleStripePayment} size="lg" className="w-full text-lg py-7 shadow-lg" disabled={isProcessing || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || !currentUser}>
-              {isProcessing ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <CreditCard className="mr-2 h-5 w-5" />}
-              {isProcessing ? 'Обработка...' : 'Плащане и абониране'}
-            </Button>
+            <>
+              <Button onClick={handleStripePayment} size="lg" className="w-full text-lg py-7 shadow-lg" disabled={isProcessing || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || !currentUser}>
+                {isProcessing ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <CreditCard className="mr-2 h-5 w-5" />}
+                {isProcessing ? 'Обработка...' : 'Плащане със Stripe'}
+              </Button>
+              {paypalClientId && (
+                <div className="w-full mt-2 relative z-0">
+                  <PayPalScriptProvider options={{ "clientId": paypalClientId, currency: PAYPAL_CURRENCY, intent: 'capture' }}>
+                    {isProcessing ? (
+                        <Button className="w-full" disabled>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Обработка...
+                        </Button>
+                    ) : (
+                        <PayPalButtons
+                            style={{ layout: "vertical", label: "pay", height: 40 }}
+                            disabled={isProcessing}
+                            createOrder={async (data, actions) => {
+                                setIsProcessing(true);
+                                try {
+                                    const response = await fetch('/api/paypal/create-order', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            currency: PAYPAL_CURRENCY,
+                                            packageId: packageId,
+                                            businessId: currentUser?.uid,
+                                        }),
+                                    });
+                                    const orderData = await response.json();
+                                    if (!orderData.success || !orderData.orderID) {
+                                        throw new Error(orderData.message || 'Failed to create PayPal order from API.');
+                                    }
+                                    return orderData.orderID;
+                                } catch (apiError: any) {
+                                    console.error("Error creating PayPal order via API:", apiError);
+                                    toast({ title: "Грешка при PayPal", description: apiError.message || "Неуспешно създаване на поръчка. Моля, опитайте отново.", variant: "destructive" });
+                                    setIsProcessing(false);
+                                    return Promise.reject(apiError);
+                                }
+                            }}
+                            onApprove={async (data, actions) => {
+                                try {
+                                    const res = await fetch('/api/paypal/capture-order', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            transactionId: data.orderID,
+                                            packageId: packageId,
+                                            businessId: currentUser?.uid,
+                                        })
+                                    });
+                                    const captureData = await res.json();
+                                    if (!captureData.success) {
+                                        throw new Error(captureData.message || 'Възникна грешка при потвърждаване.');
+                                    }
+                                    toast({
+                                        title: "Успешено плащане",
+                                        description: "Вашият Бизнес+ план е активиран успешно!",
+                                    });
+                                    if (currentUser) {
+                                        const profile = await getUserProfile(currentUser.uid);
+                                        setUserProfile(profile);
+                                    }
+                                } catch (err: any) {
+                                    console.error("Capture Error:", err);
+                                    toast({ title: "Грешка", description: err.message, variant: "destructive" });
+                                } finally {
+                                    setIsProcessing(false);
+                                }
+                            }}
+                            onError={(err) => {
+                                console.error("PayPal Buttons Error:", err);
+                                toast({ title: "Грешка при PayPal", description: "Възникна грешка с PayPal. Моля, опитайте отново.", variant: "destructive" });
+                                setIsProcessing(false);
+                            }}
+                            onCancel={() => {
+                                toast({ title: "Плащането е отказано", description: "Вие отказахте плащането през PayPal.", variant: "default" });
+                                setIsProcessing(false);
+                            }}
+                        />
+                    )}
+                  </PayPalScriptProvider>
+                </div>
+              )}
+            </>
           )}
         </CardFooter>
       </Card>
