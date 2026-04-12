@@ -7,9 +7,9 @@ import {
 } from "@paypal/paypal-server-sdk";
 import { adminDb } from "@/lib/firebaseAdmin";
 
-const clientId = process.env.PAYPAL_CLIENT_ID;
-const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
-const paypalMode = process.env.PAYPAL_ENVIRONMENT || "sandbox";
+const clientId = process.env.PAYPAL_CLIENT_ID?.trim();
+const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim();
+const paypalMode = (process.env.PAYPAL_ENVIRONMENT || "sandbox").trim().toLowerCase();
 
 // ===== PayPal Environment =====
 const getClient = () => {
