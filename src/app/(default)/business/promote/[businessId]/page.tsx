@@ -39,7 +39,14 @@ export default function PromoteBusinessPage() {
   const [error, setError] = useState<string | null>(null);
 
   const businessId = typeof params?.businessId === 'string' ? params.businessId : null;
-  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID;
+  const [paypalClientId, setPaypalClientId] = useState<string | null>(null);
+
+  useEffect(() => {
+      fetch('/api/paypal/config')
+          .then(res => res.json())
+          .then(data => setPaypalClientId(data.clientId))
+          .catch(err => console.error("Could not fetch PayPal config:", err));
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {

@@ -48,7 +48,14 @@ interface PaymentDetails {
 function BusinessPlusContent() {
   const { toast } = useToast();
   const searchParams = useSearchParams();
-  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID;
+  const [paypalClientId, setPaypalClientId] = useState<string | null>(null);
+
+  useEffect(() => {
+      fetch('/api/paypal/config')
+          .then(res => res.json())
+          .then(data => setPaypalClientId(data.clientId))
+          .catch(err => console.error("Could not fetch PayPal config:", err));
+  }, []);
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
