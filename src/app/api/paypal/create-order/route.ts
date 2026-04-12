@@ -137,12 +137,28 @@ export async function POST(req: NextRequest) {
       orderID: result.id,
     });
   } catch (e: any) {
-    console.error("PayPal Create Order Error:", e);
+    console.error("PayPal Create Order Error Detailed:", e);
+
+    let errorDetail = e?.message || "Failed to create PayPal order.";
+    if (e?.body) {
+        errorDetail += " Detials: " + (typeof e.body === 'string' ? e.body : JSON.stringify(e.body));
+    } else if (e?.response?.data) {
+        errorDetail += " Details: " + JSON.stringify(e.response.data);
+    } else if (e?.statusCode !== undefined) {
+        errorDetail += " Status Code: " + e.statusCode;
+    }
+
+    // Try to safely stringify the entire error as a fallback
+    if (errorDetail === "Failed to create PayPal order.") {
+        try {
+            errorDetail = JSON.stringify(e, Object.getOwnPropertyNames(e));
+        } catch (_) {}
+    }
 
     return NextResponse.json(
       {
         success: false,
-        message: e?.message || "Failed to create PayPal order.",
+        message: errorDetail,
       },
       { status: 500 }
     );
