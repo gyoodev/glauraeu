@@ -6,7 +6,7 @@ import { addDays } from "date-fns";
 import { Client, Environment, OrdersController } from "@paypal/paypal-server-sdk";
 
 const webhookId = process.env.PAYPAL_WEBHOOK_ID?.trim();
-const clientId = process.env.PAYPAL_CLIENT_ID?.trim();
+const clientId = (process.env.PAYPAL_CLIENT_ID || process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID)?.trim();
 const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim();
 const paypalMode = (process.env.PAYPAL_ENVIRONMENT || "sandbox").trim().toLowerCase();
 
