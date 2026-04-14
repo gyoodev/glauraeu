@@ -154,6 +154,7 @@ export async function POST(req: NextRequest) {
             errorDetail = JSON.stringify(e, Object.getOwnPropertyNames(e));
         } catch (_) {}
     }
+    errorDetail += ` | DebugInfo: Mode=${paypalMode}, RawEnv=${process.env.PAYPAL_ENVIRONMENT}, Prefix=${clientId?.substring(0,5)}`;
 
     return NextResponse.json(
       {
