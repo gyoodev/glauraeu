@@ -327,11 +327,6 @@ function BusinessPlusContent() {
               {paypalClientId && (
                 <div className="w-full mt-2 relative z-0">
                   <PayPalScriptProvider options={{ "clientId": paypalClientId, currency: PAYPAL_CURRENCY, intent: 'capture' }}>
-                    {isProcessing ? (
-                        <Button className="w-full" disabled>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Обработка...
-                        </Button>
-                    ) : (
                         <PayPalButtons
                             style={{ layout: "vertical", label: "pay", height: 40 }}
                             disabled={isProcessing}
@@ -399,7 +394,6 @@ function BusinessPlusContent() {
                                 setIsProcessing(false);
                             }}
                         />
-                    )}
                   </PayPalScriptProvider>
                 </div>
               )}

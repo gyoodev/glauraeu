@@ -18,11 +18,7 @@ import { bg } from 'date-fns/locale';
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js";
 import { loadStripe } from '@stripe/stripe-js';
 
-const promotionPackages = [
-  { id: '7days', name: 'Сребърен план', durationDays: 7, price: 5, description: 'Вашият салон на челни позиции за 1 седмица.' },
-  { id: '30days', name: 'Златен план', durationDays: 30, price: 15, description: 'Максимална видимост за цял месец.' },
-  { id: '90days', name: 'Диамантен план', durationDays: 90, price: 35, description: 'Най-изгодният пакет за дългосрочен ефект.' },
-];
+
 
 const PAYPAL_CURRENCY = "EUR";
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
@@ -40,12 +36,34 @@ export default function PromoteBusinessPage() {
 
   const businessId = typeof params?.businessId === 'string' ? params.businessId : null;
   const [paypalClientId, setPaypalClientId] = useState<string | null>(null);
+  const [prices, setPrices] = useState<{ silver: number; gold: number; diamond: number }>({ silver: 5, gold: 15, diamond: 35 });
 
   useEffect(() => {
       fetch('/api/paypal/config')
           .then(res => res.json())
           .then(data => setPaypalClientId(data.clientId))
           .catch(err => console.error("Could not fetch PayPal config:", err));
+  }, []);
+
+  useEffect(() => {
+    const fetchDynamicPrices = async () => {
+      try {
+        if (!firestore || !firestore.app) return;
+        const settingsDocRef = doc(firestore, 'settings', 'websiteSettings');
+        const docSnap = await getDoc(settingsDocRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setPrices({
+            silver: data.silverPromotionPrice || 5,
+            gold: data.goldPromotionPrice || 15,
+            diamond: data.diamondPromotionPrice || 35,
+          });
+        }
+      } catch (error) {
+        console.error("Could not fetch dynamic prices, using defaults:", error);
+      }
+    };
+    fetchDynamicPrices();
   }, []);
 
   useEffect(() => {
@@ -164,6 +182,12 @@ export default function PromoteBusinessPage() {
   const promotionExpiryDate = currentPromotion?.expiresAt ? new Date(currentPromotion.expiresAt) : null;
   const isCurrentlyPromoted = currentPromotion?.isActive && promotionExpiryDate && isFuture(promotionExpiryDate);
 
+  const promotionPackages = [
+    { id: '7days', name: 'Сребърен план', durationDays: 7, price: prices.silver, description: 'Вашият салон на челни позиции за 1 седмица.' },
+    { id: '30days', name: 'Златен план', durationDays: 30, price: prices.gold, description: 'Максимална видимост за цял месец.' },
+    { id: '90days', name: 'Диамантен план', durationDays: 90, price: prices.diamond, description: 'Най-изгодният пакет за дългосрочен ефект.' },
+  ];
+
   if (isLoading) {
     return (
       <div className="container mx-auto py-10 px-6">
@@ -257,11 +281,6 @@ export default function PromoteBusinessPage() {
                       <CardFooter className="flex-col items-stretch space-y-2">
                         {paypalClientId ? (
                           <PayPalScriptProvider options={{ "clientId": paypalClientId, currency: PAYPAL_CURRENCY, intent: 'capture' }}>
-                            {isProcessing === `paypal_${pkg.id}` ? (
-                                <Button className="w-full" disabled>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Обработка...
-                                </Button>
-                            ) : (
                                 <PayPalButtons
                                     key={`paypal_${pkg.id}`}
                                     style={{ layout: "vertical", label: "pay", height: 40 }}
@@ -327,7 +346,6 @@ export default function PromoteBusinessPage() {
                                         setIsProcessing(null);
                                     }}
                                 />
-                            )}
                           </PayPalScriptProvider>
                         ) : (
                            <p className="text-xs text-muted-foreground text-center">PayPal не е конфигуриран.</p>
