@@ -327,11 +327,11 @@ export async function POST(req: NextRequest) {
     let adminUids: string[] = [];
     if (adminDb) {
       const adminUsersSnapshot = await adminDb.collection('users').where('role', '==', 'admin').get();
-      adminUids = adminUsersSnapshot.docs.map(doc => doc.id);
+      adminUids = adminUsersSnapshot.docs.map((doc: QueryDocumentSnapshot) => doc.id);
     } else if (fallbackDb) {
       const q = clientQuery(clientCollection(fallbackDb, 'users'), clientWhere('role', '==', 'admin'));
       const querySnapshot = await clientGetDocs(q);
-      adminUids = querySnapshot.docs.map(doc => doc.id);
+      adminUids = querySnapshot.docs.map((doc: any) => doc.id);
     }
 
     if (adminUids.length > 0) {
