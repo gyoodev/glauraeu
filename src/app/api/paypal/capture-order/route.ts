@@ -223,6 +223,27 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      let ownerName = null;
+      let ownerEmail = null;
+
+      if (ownerId) {
+        if (adminDb) {
+          const ownerDoc = await adminDb.collection('users').doc(ownerId).get();
+          if (ownerDoc.exists) {
+            const ownerData = ownerDoc.data();
+            ownerName = ownerData?.name || null;
+            ownerEmail = ownerData?.email || null;
+          }
+        } else if (fallbackDb) {
+          const ownerSnap = await clientGetDoc(clientDoc(fallbackDb, 'users', ownerId));
+          if (ownerSnap.exists()) {
+            const ownerData = ownerSnap.data();
+            ownerName = ownerData?.name || null;
+            ownerEmail = ownerData?.email || null;
+          }
+        }
+      }
+
       const newPromotion: Promotion = {
         isActive: true,
         packageId: chosenPackage.id,
@@ -246,6 +267,8 @@ export async function POST(req: NextRequest) {
         transactionId: captureId,
         createdAt: adminDb ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
         userId: ownerId,
+        ownerName,
+        ownerEmail,
         type: 'one_time',
       };
 
