@@ -9,7 +9,7 @@ async function getSubscriptionPrices() {
     if (!adminDb) {
         console.error("Stripe Checkout: Firebase Admin SDK not initialized.");
         // Fallback to default prices if DB is not available
-        return { monthlyPrice: 15, yearlyPrice: 162 };
+        return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
     }
     const settingsDoc = await adminDb.collection('settings').doc('websiteSettings').get();
     const settingsData = settingsDoc.data();
@@ -18,10 +18,13 @@ async function getSubscriptionPrices() {
         const monthlyPrice = settingsData.businessPlusMonthlyPrice;
         return {
             monthlyPrice: monthlyPrice,
-            yearlyPrice: parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+            yearlyPrice: settingsData.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+            silverPrice: settingsData.silverPromotionPrice || 5,
+            goldPrice: settingsData.goldPromotionPrice || 15,
+            diamondPrice: settingsData.diamondPromotionPrice || 35,
         };
     }
-    return { monthlyPrice: 15, yearlyPrice: 162 };
+    return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
 }
 
 export async function POST(req: NextRequest) {
@@ -48,12 +51,12 @@ export async function POST(req: NextRequest) {
         }
 
 
-        const { monthlyPrice, yearlyPrice } = await getSubscriptionPrices();
+        const { monthlyPrice, yearlyPrice, silverPrice, goldPrice, diamondPrice } = await getSubscriptionPrices();
 
         const promotionPackages = {
-            '7days': { name: 'Сребърен план', price: 500, type: 'one_time' },
-            '30days': { name: 'Златен план', price: 1500, type: 'one_time' },
-            '90days': { name: 'Диамантен план', price: 3500, type: 'one_time' },
+            '7days': { name: 'Сребърен план', price: Math.round(silverPrice * 100), type: 'one_time' },
+            '30days': { name: 'Златен план', price: Math.round(goldPrice * 100), type: 'one_time' },
+            '90days': { name: 'Диамантен план', price: Math.round(diamondPrice * 100), type: 'one_time' },
             'business_plus_monthly': { name: 'Glaura Бизнес+ (Месечен)', price: Math.round(monthlyPrice * 100), type: 'subscription', interval: 'month' },
             'business_plus_yearly': { name: 'Glaura Бизнес+ (Годишен)', price: Math.round(yearlyPrice * 100), type: 'subscription', interval: 'year' }
         };

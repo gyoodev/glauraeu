@@ -33,7 +33,7 @@ const getClient = () => {
 // ===== Prices =====
 async function getSubscriptionPrices() {
   if (!adminDb) {
-    return { monthlyPrice: 15, yearlyPrice: 162 };
+    return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
   }
 
   try {
@@ -43,18 +43,26 @@ async function getSubscriptionPrices() {
       .get();
 
     if (settingsDoc.exists && settingsDoc.data()?.businessPlusMonthlyPrice) {
-      const monthlyPrice = settingsDoc.data()?.businessPlusMonthlyPrice;
+      const data = settingsDoc.data()!;
+      const monthlyPrice = data.businessPlusMonthlyPrice;
+      const yearlyPrice = data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2));
+      const silverPrice = data.silverPromotionPrice || 5;
+      const goldPrice = data.goldPromotionPrice || 15;
+      const diamondPrice = data.diamondPromotionPrice || 35;
 
       return {
         monthlyPrice,
-        yearlyPrice: parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+        yearlyPrice,
+        silverPrice,
+        goldPrice,
+        diamondPrice,
       };
     }
   } catch (e) {
     console.error("Error fetching prices:", e);
   }
 
-  return { monthlyPrice: 15, yearlyPrice: 162 };
+  return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
 }
 
 // ===== Handler =====
@@ -76,12 +84,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { monthlyPrice, yearlyPrice } = await getSubscriptionPrices();
+    const { monthlyPrice, yearlyPrice, silverPrice, goldPrice, diamondPrice } = await getSubscriptionPrices();
 
     const promotionPackages = [
-      { id: "7days", price: 5.0, description: "Промоция: Сребърен план (7 дни)" },
-      { id: "30days", price: 15.0, description: "Промоция: Златен план (30 дни)" },
-      { id: "90days", price: 35.0, description: "Промоция: Диамантен план (90 дни)" },
+      { id: "7days", price: silverPrice, description: "Промоция: Сребърен план (7 дни)" },
+      { id: "30days", price: goldPrice, description: "Промоция: Златен план (30 дни)" },
+      { id: "90days", price: diamondPrice, description: "Промоция: Диамантен план (90 дни)" },
       {
         id: "business_plus_monthly",
         price: monthlyPrice,

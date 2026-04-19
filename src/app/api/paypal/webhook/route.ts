@@ -23,21 +23,27 @@ const getClient = () => {
 };
 
 async function getSubscriptionPrices() {
-    if (!adminDb) return { monthlyPrice: 15, yearlyPrice: 162 };
+    if (!adminDb) return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
     try {
         const settingsDoc = await adminDb.collection("settings").doc("websiteSettings").get();
         const data = settingsDoc.data();
         if (settingsDoc.exists && data?.businessPlusMonthlyPrice) {
             const monthlyPrice = data.businessPlusMonthlyPrice;
+            const silverPrice = data.silverPromotionPrice || 5;
+            const goldPrice = data.goldPromotionPrice || 15;
+            const diamondPrice = data.diamondPromotionPrice || 35;
             return {
                 monthlyPrice,
                 yearlyPrice: parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+                silverPrice,
+                goldPrice,
+                diamondPrice,
             };
         }
     } catch (e) {
         console.error("Error fetching prices:", e);
     }
-    return { monthlyPrice: 15, yearlyPrice: 162 };
+    return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
 }
 
 export async function POST(req: NextRequest) {
@@ -63,12 +69,12 @@ export async function POST(req: NextRequest) {
 
         if (!packageId || !businessOrUserId) return NextResponse.json({ error: "Missing metadata." }, { status: 400 });
 
-        const { monthlyPrice, yearlyPrice } = await getSubscriptionPrices();
+        const { monthlyPrice, yearlyPrice, silverPrice, goldPrice, diamondPrice } = await getSubscriptionPrices();
 
         const promotionPackages = [
-            { id: "7days", name: "Сребърен план", durationDays: 7, price: 5, type: "one_time" },
-            { id: "30days", name: "Златен план", durationDays: 30, price: 15, type: "one_time" },
-            { id: "90days", name: "Диамантен план", durationDays: 90, price: 35, type: "one_time" },
+            { id: "7days", name: "Сребърен план", durationDays: 7, price: silverPrice, type: "one_time" },
+            { id: "30days", name: "Златен план", durationDays: 30, price: goldPrice, type: "one_time" },
+            { id: "90days", name: "Диамантен план", durationDays: 90, price: diamondPrice, type: "one_time" },
             { id: "business_plus_monthly", name: "Бизнес+ Абонамент", durationDays: 30, price: monthlyPrice, type: "subscription" },
             { id: "business_plus_yearly", name: "Бизнес+ (Годишен)", durationDays: 365, price: yearlyPrice ?? 162, type: "subscription" },
         ];

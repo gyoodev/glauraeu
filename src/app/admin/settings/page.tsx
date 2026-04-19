@@ -23,6 +23,10 @@ export default function AdminSettingsPage() {
   const [siteAuthor, setSiteAuthor] = useState('');
   const [systemStatus, setSystemStatus] = useState<SystemStatusValue>('operational');
   const [businessPlusMonthlyPrice, setBusinessPlusMonthlyPrice] = useState<number>(15);
+  const [businessPlusYearlyPrice, setBusinessPlusYearlyPrice] = useState<number>(162);
+  const [silverPromotionPrice, setSilverPromotionPrice] = useState<number>(5);
+  const [goldPromotionPrice, setGoldPromotionPrice] = useState<number>(15);
+  const [diamondPromotionPrice, setDiamondPromotionPrice] = useState<number>(35);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -47,6 +51,10 @@ export default function AdminSettingsPage() {
           setAdminEmail(data.adminEmail || '');
           setSystemStatus(data.systemStatus?.status || 'operational');
           setBusinessPlusMonthlyPrice(data.businessPlusMonthlyPrice || 15);
+          setBusinessPlusYearlyPrice(data.businessPlusYearlyPrice || 162);
+          setSilverPromotionPrice(data.silverPromotionPrice || 5);
+          setGoldPromotionPrice(data.goldPromotionPrice || 15);
+          setDiamondPromotionPrice(data.diamondPromotionPrice || 35);
         }
       } catch (error) {
         console.error('Error fetching settings:', error);
@@ -75,6 +83,10 @@ export default function AdminSettingsPage() {
         updatedAt: new Date().toISOString(),
       },
       businessPlusMonthlyPrice: Number(businessPlusMonthlyPrice) || 15,
+      businessPlusYearlyPrice: Number(businessPlusYearlyPrice) || 162,
+      silverPromotionPrice: Number(silverPromotionPrice) || 5,
+      goldPromotionPrice: Number(goldPromotionPrice) || 15,
+      diamondPromotionPrice: Number(diamondPromotionPrice) || 35,
     };
 
     try {
@@ -112,8 +124,29 @@ export default function AdminSettingsPage() {
                 </Select>
               </div>
               <div className="space-y-2 p-4 border rounded-lg">
-                 <Label htmlFor="businessPlusMonthlyPrice">Месечна цена за Business+ (EUR)</Label>
-                 <Input id="businessPlusMonthlyPrice" type="number" value={businessPlusMonthlyPrice} onChange={(e) => setBusinessPlusMonthlyPrice(Number(e.target.value))} step="0.01" />
+                 <h3 className="font-semibold mb-2">Цени на Абонаменти и Пакети</h3>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="space-y-2">
+                         <Label htmlFor="businessPlusMonthlyPrice">Business+ Абонамент на месец (EUR)</Label>
+                         <Input id="businessPlusMonthlyPrice" type="number" value={businessPlusMonthlyPrice} onChange={(e) => setBusinessPlusMonthlyPrice(Number(e.target.value))} step="0.01" />
+                     </div>
+                     <div className="space-y-2">
+                         <Label htmlFor="businessPlusYearlyPrice">Business+ Абонамент на година (EUR)</Label>
+                         <Input id="businessPlusYearlyPrice" type="number" value={businessPlusYearlyPrice} onChange={(e) => setBusinessPlusYearlyPrice(Number(e.target.value))} step="0.01" />
+                     </div>
+                     <div className="space-y-2">
+                         <Label htmlFor="silverPromotionPrice">Сребърен план за промоция (7 дни) (EUR)</Label>
+                         <Input id="silverPromotionPrice" type="number" value={silverPromotionPrice} onChange={(e) => setSilverPromotionPrice(Number(e.target.value))} step="0.01" />
+                     </div>
+                     <div className="space-y-2">
+                         <Label htmlFor="goldPromotionPrice">Златен план за промоция (30 дни) (EUR)</Label>
+                         <Input id="goldPromotionPrice" type="number" value={goldPromotionPrice} onChange={(e) => setGoldPromotionPrice(Number(e.target.value))} step="0.01" />
+                     </div>
+                     <div className="space-y-2">
+                         <Label htmlFor="diamondPromotionPrice">Диамантен план за промоция (90 дни) (EUR)</Label>
+                         <Input id="diamondPromotionPrice" type="number" value={diamondPromotionPrice} onChange={(e) => setDiamondPromotionPrice(Number(e.target.value))} step="0.01" />
+                     </div>
+                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2"><Label htmlFor="siteName">Име на сайта</Label><Input id="siteName" value={siteName} onChange={e => setSiteName(e.target.value)} /></div>
