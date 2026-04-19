@@ -100,11 +100,15 @@ async function getSubscriptionPrices() {
   return defaults;
 }
 
+import { collection as clientCollection, doc as clientDoc, getDoc as clientGetDoc, setDoc as clientSetDoc, updateDoc as clientUpdateDoc, addDoc as clientAddDoc, query as clientQuery, where as clientWhere, getDocs as clientGetDocs, Timestamp as ClientTimestamp } from "firebase/firestore";
+
 // ===== Handler =====
 export async function POST(req: NextRequest) {
-  if (!adminDb) {
+  const fallbackDb = getFallbackDb();
+  
+  if (!adminDb && !fallbackDb) {
     return NextResponse.json(
-      { success: false, message: 'Firebase Admin SDK not initialized.' },
+      { success: false, message: 'Firebase not initialized.' },
       { status: 503 }
     );
   }
@@ -174,17 +178,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // The transaction ID from PayPal's capture (actual payment ID) is in the purchase units:
     const captureId = result.purchaseUnits?.[0]?.payments?.captures?.[0]?.id || transactionId;
 
     // ===== FULFILLMENT =====
     const now = new Date();
     const expiryDate = addDays(now, chosenPackage.durationDays);
-    const dbTransactionRef = adminDb.collection('promotionsPayments').doc(transactionId);
     
-    // Check if we already fulfilled this (idempotency check by using the PayPal Order ID as document ID occasionally, or just check records)
-    const existingPayment = await dbTransactionRef.get();
-    if (existingPayment.exists) {
+    // Idempotency check
+    let paymentExists = false;
+    if (adminDb) {
+      const existingPayment = await adminDb.collection('promotionsPayments').doc(transactionId).get();
+      paymentExists = existingPayment.exists;
+    } else if (fallbackDb) {
+      const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'promotionsPayments', transactionId));
+      paymentExists = docSnap.exists();
+    }
+
+    if (paymentExists) {
       return NextResponse.json({
         success: true,
         message: 'Payment already processed.',
@@ -193,28 +203,38 @@ export async function POST(req: NextRequest) {
 
     if (chosenPackage.type === 'one_time') {
       // PROMOTIONS for a SALON
-      const salonRef = adminDb.collection('salons').doc(businessId);
-      const salonDoc = await salonRef.get();
-      const salonData = salonDoc.data();
-      const salonName = salonDoc.exists ? salonData?.name : 'Неизвестен салон';
-      const ownerId = salonDoc.exists ? salonData?.ownerId : null;
+      let salonData: any = null;
+      let salonName = 'Неизвестен салон';
+      let ownerId = null;
+
+      if (adminDb) {
+        const salonDoc = await adminDb.collection('salons').doc(businessId).get();
+        salonData = salonDoc.data();
+        if (salonDoc.exists) {
+          salonName = salonData?.name;
+          ownerId = salonData?.ownerId;
+        }
+      } else if (fallbackDb) {
+        const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'salons', businessId));
+        salonData = docSnap.data();
+        if (docSnap.exists()) {
+          salonName = salonData?.name;
+          ownerId = salonData?.ownerId;
+        }
+      }
 
       const newPromotion: Promotion = {
         isActive: true,
         packageId: chosenPackage.id,
         packageName: chosenPackage.name,
-        purchasedAt: AdminTimestamp.fromDate(now),
+        purchasedAt: adminDb ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
         expiresAt: expiryDate.toISOString(),
         paymentMethod: 'paypal',
         transactionId: captureId,
         type: 'one_time',
       };
 
-      await salonRef.update({
-        promotion: newPromotion,
-      });
-
-      await dbTransactionRef.set({
+      const paymentRecord = {
         businessId,
         businessName: salonName,
         promotionId: chosenPackage.id,
@@ -224,71 +244,89 @@ export async function POST(req: NextRequest) {
         status: 'completed',
         paymentMethod: 'paypal',
         transactionId: captureId,
-        createdAt: AdminTimestamp.fromDate(now),
+        createdAt: adminDb ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
         userId: ownerId,
         type: 'one_time',
-      });
+      };
+
+      if (adminDb) {
+        await adminDb.collection('salons').doc(businessId).update({ promotion: newPromotion });
+        await adminDb.collection('promotionsPayments').doc(transactionId).set(paymentRecord);
+      } else if (fallbackDb) {
+        await clientUpdateDoc(clientDoc(fallbackDb, 'salons', businessId), { promotion: newPromotion });
+        await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', transactionId), paymentRecord);
+      }
     } else {
       // SUBSCRIPTIONS for a USER
-      // Here `businessId` conceptually represents the `userId` initiating the Business+ purchase.
       const userId = businessId; 
-      const userRef = adminDb.collection("users").doc(userId);
-      const userDoc = await userRef.get();
-      const userData = userDoc.data() as UserProfile | undefined;
+      let userData: any = null;
 
-      if (!userDoc.exists) {
-          return NextResponse.json({ success: false, message: 'User not found.' }, { status: 404 });
+      if (adminDb) {
+        const userDoc = await adminDb.collection("users").doc(userId).get();
+        userData = userDoc.data();
+      } else if (fallbackDb) {
+        const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'users', userId));
+        userData = docSnap.data();
       }
 
-      await userRef.update({
-          role: "business+",
-          businessPlusExpiresAt: expiryDate.toISOString(),
-      });
+      const userUpdate = {
+        role: "business+",
+        businessPlusExpiresAt: expiryDate.toISOString(),
+      };
 
-      await dbTransactionRef.set({
-          businessId: null,
-          businessName: `Абонамент за ${userData?.name || 'Потребител'}`,
-          promotionId: chosenPackage.id,
-          promotionDetails: chosenPackage.name,
-          amount: chosenPackage.price,
-          currency: "EUR",
-          status: "completed",
-          paymentMethod: "paypal",
-          transactionId: captureId,
-          createdAt: AdminTimestamp.fromDate(now),
-          userId: userId,
-          ownerName: userData?.name || null,
-          ownerEmail: userData?.email || null,
-          type: "one_time", // Changed to one_time based on user request
-      });
+      const paymentRecord = {
+        businessId: null,
+        businessName: `Абонамент за ${userData?.name || 'Потребител'}`,
+        promotionId: chosenPackage.id,
+        promotionDetails: chosenPackage.name,
+        amount: chosenPackage.price,
+        currency: "EUR",
+        status: "completed",
+        paymentMethod: "paypal",
+        transactionId: captureId,
+        createdAt: adminDb ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
+        userId: userId,
+        ownerName: userData?.name || null,
+        ownerEmail: userData?.email || null,
+        type: "one_time",
+      };
+
+      if (adminDb) {
+        await adminDb.collection("users").doc(userId).update(userUpdate);
+        await adminDb.collection("promotionsPayments").doc(transactionId).set(paymentRecord);
+      } else if (fallbackDb) {
+        await clientUpdateDoc(clientDoc(fallbackDb, 'users', userId), userUpdate as any);
+        await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', transactionId), paymentRecord);
+      }
     }
 
     // ===== Notify Admins =====
-    const adminUsersSnapshot = await adminDb
-      .collection('users')
-      .where('role', '==', 'admin')
-      .get();
+    let adminUids: string[] = [];
+    if (adminDb) {
+      const adminUsersSnapshot = await adminDb.collection('users').where('role', '==', 'admin').get();
+      adminUids = adminUsersSnapshot.docs.map(doc => doc.id);
+    } else if (fallbackDb) {
+      const q = clientQuery(clientCollection(fallbackDb, 'users'), clientWhere('role', '==', 'admin'));
+      const querySnapshot = await clientGetDocs(q);
+      adminUids = querySnapshot.docs.map(doc => doc.id);
+    }
 
-    if (!adminUsersSnapshot.empty) {
-      const notificationMessage =
-        'Ново плащане за \'' +
-        chosenPackage.name +
-        '\' (' +
-        chosenPackage.price +
-        ' EUR) - PayPal ID:' + captureId;
+    if (adminUids.length > 0) {
+      const notificationMessage = 'Ново плащане за \'' + chosenPackage.name + '\' (' + chosenPackage.price + ' EUR) - PayPal ID:' + captureId;
+      const notification = {
+        message: notificationMessage,
+        createdAt: adminDb ? AdminTimestamp.fromDate(new Date()) : ClientTimestamp.fromDate(new Date()) as any,
+        read: false,
+      };
 
-      const adminNotificationsPromises = adminUsersSnapshot.docs.map(
-        (adminDoc: QueryDocumentSnapshot) => {
-          return adminDb.collection('notifications').add({
-            userId: adminDoc.id,
-            message: notificationMessage,
-            createdAt: AdminTimestamp.fromDate(new Date()),
-            read: false,
-          });
+      const promises = adminUids.map(uid => {
+        if (adminDb) {
+          return adminDb.collection('notifications').add({ ...notification, userId: uid });
+        } else if (fallbackDb) {
+          return clientAddDoc(clientCollection(fallbackDb, 'notifications'), { ...notification, userId: uid });
         }
-      );
-
-      await Promise.all(adminNotificationsPromises);
+      });
+      await Promise.all(promises);
     }
 
     return NextResponse.json({
@@ -297,7 +335,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error('PayPal capture error:', e);
-
     return NextResponse.json(
       {
         success: false,
