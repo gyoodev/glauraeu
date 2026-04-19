@@ -30,10 +30,14 @@ const getClient = () => {
   });
 };
 
+export const dynamic = "force-dynamic";
+
 // ===== Prices =====
 async function getSubscriptionPrices() {
+  const defaults = { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
+  
   if (!adminDb) {
-    return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
+    return defaults;
   }
 
   try {
@@ -42,27 +46,24 @@ async function getSubscriptionPrices() {
       .doc("websiteSettings")
       .get();
 
-    if (settingsDoc.exists && settingsDoc.data()?.businessPlusMonthlyPrice) {
+    if (settingsDoc.exists) {
       const data = settingsDoc.data()!;
-      const monthlyPrice = data.businessPlusMonthlyPrice;
+      const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
       const yearlyPrice = data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2));
-      const silverPrice = data.silverPromotionPrice || 5;
-      const goldPrice = data.goldPromotionPrice || 15;
-      const diamondPrice = data.diamondPromotionPrice || 35;
-
+      
       return {
         monthlyPrice,
         yearlyPrice,
-        silverPrice,
-        goldPrice,
-        diamondPrice,
+        silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
+        goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
+        diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
       };
     }
   } catch (e) {
     console.error("Error fetching prices:", e);
   }
 
-  return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
+  return defaults;
 }
 
 // ===== Handler =====
