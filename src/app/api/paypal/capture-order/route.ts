@@ -28,32 +28,73 @@ const getClient = () => {
   });
 };
 
-export const dynamic = 'force-dynamic';
+import { initializeApp, getApps, getApp } from "firebase/app";
+import { getFirestore, doc, getDoc } from "firebase/firestore";
+
+// Initialize Client SDK as fallback for server-side use if Admin SDK is not available
+const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
+
+const getFallbackDb = () => {
+  try {
+    const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+    return getFirestore(app);
+  } catch (e) {
+    console.error("Fallback Firebase init failed:", e);
+    return null;
+  }
+};
 
 // ===== Helpers =====
 async function getSubscriptionPrices() {
   const defaults = { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
 
-  if (!adminDb) return defaults;
-
-  try {
-    const settingsDoc = await adminDb.collection('settings').doc('websiteSettings').get();
-    const data = settingsDoc.data();
-
-    if (settingsDoc.exists && data) {
-      const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
-      const yearlyPrice = data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2));
-      
-      return {
-        monthlyPrice,
-        yearlyPrice,
-        silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
-        goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
-        diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
-      };
+  // 1. Try Admin SDK
+  if (adminDb) {
+    try {
+      const settingsDoc = await adminDb.collection('settings').doc('websiteSettings').get();
+      const data = settingsDoc.data();
+      if (settingsDoc.exists && data) {
+        const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
+        return {
+          monthlyPrice,
+          yearlyPrice: data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+          silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
+          goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
+          diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
+        };
+      }
+    } catch (e) {
+      console.error('Admin SDK fetch failed:', e);
     }
-  } catch (e) {
-    console.error('Error fetching prices:', e);
+  }
+
+  // 2. Try Client SDK as fallback
+  const fallbackDb = getFallbackDb();
+  if (fallbackDb) {
+    try {
+      const docRef = doc(fallbackDb, "settings", "websiteSettings");
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
+        return {
+          monthlyPrice,
+          yearlyPrice: data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+          silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
+          goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
+          diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
+        };
+      }
+    } catch (e) {
+      console.error('Fallback SDK fetch failed:', e);
+    }
   }
 
   return defaults;
