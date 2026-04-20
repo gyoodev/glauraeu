@@ -14,6 +14,12 @@ import { bg } from 'date-fns/locale';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge'; 
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { getDoc, doc, setDoc, updateDoc, addDoc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { addDays } from 'date-fns';
 
 interface PromotionPayment {
   id: string;
@@ -41,48 +47,199 @@ export default function AdminPaymentsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState<{ key: keyof PromotionPayment; direction: 'ascending' | 'descending' } | null>({ key: 'createdAt', direction: 'descending' });
   const firestoreInstance = getFirestore(auth.app);
+  const { toast } = useToast();
+
+  // Manual Payment Form State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [manualType, setManualType] = useState<'promotion' | 'business_plus'>('promotion');
+  const [targetId, setTargetId] = useState('');
+  const [packageId, setPackageId] = useState('7days');
+  const [manualAmount, setManualAmount] = useState('');
+  const [manualTransactionId, setManualTransactionId] = useState('');
+
+  const [promotionPackages, setPromotionPackages] = useState([
+    { id: '7days', name: 'Сребърен план', durationDays: 7, price: 5 },
+    { id: '30days', name: 'Златен план', durationDays: 30, price: 15 },
+    { id: '90days', name: 'Диамантен план', durationDays: 90, price: 35 },
+  ]);
+
+  const [businessPlusPackages, setBusinessPlusPackages] = useState([
+    { id: 'business_plus_monthly', name: 'Бизнес+ Месечен', durationDays: 30, price: 15 },
+    { id: 'business_plus_yearly', name: 'Бизнес+ Годишен', durationDays: 365, price: 162 },
+  ]);
 
   useEffect(() => {
-    const fetchPayments = async () => {
-      setIsLoading(true);
-      setError(null);
+    const fetchPrices = async () => {
       try {
-        const paymentsCollectionRef = collection(firestoreInstance, 'promotionsPayments');
-        const q = query(paymentsCollectionRef, orderBy('createdAt', 'desc'));
-        const paymentsSnapshot = await getDocs(q);
-
-        const paymentsList = paymentsSnapshot.docs.map(doc => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            businessId: data.businessId || 'N/A',
-            businessName: data.businessName || 'Неизвестен Бизнес',
-            promotionId: data.promotionId || 'N/A',
-            promotionDetails: data.promotionDetails || 'Без Детайли',
-            amount: data.amount || 0,
-            currency: data.currency || 'eur',
-            status: data.status || 'pending',
-            createdAt: data.createdAt instanceof Timestamp ? data.createdAt : Timestamp.fromDate(new Date()),
-            transactionId: data.transactionId,
-            type: data.type || 'one_time',
-            ownerName: data.ownerName,
-            ownerEmail: data.ownerEmail,
-            userId: data.userId,
-            stripeCustomerId: data.stripeCustomerId,
-            paymentMethod: data.paymentMethod || 'other',
-          } as PromotionPayment;
-        });
-        setPayments(paymentsList);
-      } catch (err: any) {
-        console.error('Error fetching payments:', err);
-        setError('Неуспешно зареждане на плащанията. Моля, проверете правилата на Firestore и името на колекцията.');
-      } finally {
-        setIsLoading(false);
+        const settingsDoc = await getDoc(doc(firestoreInstance, 'settings', 'websiteSettings'));
+        if (settingsDoc.exists()) {
+          const data = settingsDoc.data();
+          setPromotionPackages([
+            { id: '7days', name: 'Сребърен план', durationDays: 7, price: data.silverPromotionPrice || 5 },
+            { id: '30days', name: 'Златен план', durationDays: 30, price: data.goldPromotionPrice || 15 },
+            { id: '90days', name: 'Диамантен план', durationDays: 90, price: data.diamondPromotionPrice || 35 },
+          ]);
+          setBusinessPlusPackages([
+            { id: 'business_plus_monthly', name: 'Бизнес+ Месечен', durationDays: 30, price: data.businessPlusMonthlyPrice || 15 },
+            { id: 'business_plus_yearly', name: 'Бизнес+ Годишен', durationDays: 365, price: data.businessPlusYearlyPrice || 162 },
+          ]);
+          
+          // Pre-set manual amount
+          if (manualType === 'promotion') {
+            setManualAmount((data.silverPromotionPrice || 5).toString());
+          } else {
+            setManualAmount((data.businessPlusMonthlyPrice || 15).toString());
+          }
+        }
+      } catch (err) {
+        console.error("Error fetching prices for manual tool:", err);
       }
     };
+    fetchPrices();
+  }, [firestoreInstance, manualType]);
 
+  const fetchPayments = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const paymentsCollectionRef = collection(firestoreInstance, 'promotionsPayments');
+      const q = query(paymentsCollectionRef, orderBy('createdAt', 'desc'));
+      const paymentsSnapshot = await getDocs(q);
+
+      const paymentsList = paymentsSnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          businessId: data.businessId || 'N/A',
+          businessName: data.businessName || 'Неизвестен Бизнес',
+          promotionId: data.promotionId || 'N/A',
+          promotionDetails: data.promotionDetails || 'Без Детайли',
+          amount: data.amount || 0,
+          currency: data.currency || 'eur',
+          status: data.status || 'pending',
+          createdAt: data.createdAt instanceof Timestamp ? data.createdAt : Timestamp.fromDate(new Date()),
+          transactionId: data.transactionId,
+          type: data.type || 'one_time',
+          ownerName: data.ownerName,
+          ownerEmail: data.ownerEmail,
+          userId: data.userId,
+          stripeCustomerId: data.stripeCustomerId,
+          paymentMethod: data.paymentMethod || 'other',
+        } as PromotionPayment;
+      });
+      setPayments(paymentsList);
+    } catch (err: any) {
+      console.error('Error fetching payments:', err);
+      setError('Неуспешно зареждане на плащанията. Моля, проверете правилата на Firestore и името на колекцията.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchPayments();
   }, [firestoreInstance]);
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetId || !manualAmount) {
+      toast({ title: "Грешка", description: "Моля попълнете всички полета", variant: "destructive" });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const now = new Date();
+      const amount = Number(manualAmount);
+      const transactionId = manualTransactionId || `manual_${Date.now()}`;
+      
+      const pkg = [...promotionPackages, ...businessPlusPackages].find(p => p.id === packageId);
+      const durationDays = pkg?.durationDays || 30;
+      const expiryDate = addDays(now, durationDays);
+
+      if (manualType === 'promotion') {
+        const salonRef = doc(firestoreInstance, 'salons', targetId);
+        const salonSnap = await getDoc(salonRef);
+        if (!salonSnap.exists()) throw new Error("Салонът не е намерен");
+        
+        const salonData = salonSnap.data();
+        
+        // 1. Update Salon Promotion
+        await updateDoc(salonRef, {
+          promotion: {
+            isActive: true,
+            packageId: packageId,
+            packageName: pkg?.name || 'Manual',
+            purchasedAt: Timestamp.fromDate(now),
+            expiresAt: expiryDate.toISOString(),
+            paymentMethod: 'manual',
+            transactionId: transactionId,
+            type: 'one_time'
+          }
+        });
+
+        // 2. Create Payment Record
+        await setDoc(doc(firestoreInstance, 'promotionsPayments', transactionId), {
+          businessId: targetId,
+          businessName: salonData.name || 'Manual Business',
+          promotionId: packageId,
+          promotionDetails: pkg?.name || 'Manual Promotion',
+          amount: amount,
+          currency: 'EUR',
+          status: 'completed',
+          paymentMethod: 'manual',
+          transactionId: transactionId,
+          createdAt: Timestamp.fromDate(now),
+          userId: salonData.ownerId || null,
+          type: 'one_time'
+        });
+      } else {
+        const userRef = doc(firestoreInstance, 'users', targetId);
+        const userSnap = await getDoc(userRef);
+        if (!userSnap.exists()) throw new Error("Потребителят не е намерен");
+        
+        const userData = userSnap.data();
+
+        // 1. Update User Role
+        await updateDoc(userRef, {
+          role: 'business+',
+          businessPlusExpiresAt: expiryDate.toISOString()
+        });
+
+        // 2. Create Payment Record
+        await setDoc(doc(firestoreInstance, 'promotionsPayments', transactionId), {
+          businessId: null,
+          businessName: `Абонамент за ${userData.name || 'Потребител'}`,
+          promotionId: packageId,
+          promotionDetails: pkg?.name || 'Manual Business+',
+          amount: amount,
+          currency: 'EUR',
+          status: 'completed',
+          paymentMethod: 'manual',
+          transactionId: transactionId,
+          createdAt: Timestamp.fromDate(now),
+          userId: targetId,
+          ownerName: userData.name || null,
+          ownerEmail: userData.email || null,
+          type: 'one_time'
+        });
+      }
+
+      toast({ title: "Успех", description: "Плащането е записано и услугата е активирана" });
+      setIsModalOpen(false);
+      fetchPayments();
+      // Reset form
+      setTargetId('');
+      setManualTransactionId('');
+      setManualAmount('');
+    } catch (err: any) {
+      console.error("Manual payment error:", err);
+      toast({ title: "Грешка", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const requestSort = (key: keyof PromotionPayment) => {
     let direction: 'ascending' | 'descending' = 'ascending';
@@ -167,10 +324,85 @@ export default function AdminPaymentsPage() {
 
   return (
     <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold mb-6 flex items-center">
-        <DollarSign className="mr-3 h-8 w-8 text-primary"/>
-        Управление на плащания
-      </h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold flex items-center">
+          <DollarSign className="mr-3 h-8 w-8 text-primary"/>
+          Управление на плащания
+        </h1>
+        
+        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+          <DialogTrigger asChild>
+            <Button>Добави ръчно плащане</Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Добавяне на ръчно плащане</DialogTitle>
+              <DialogDescription>
+                Използвайте това само ако автоматичното плащане е неуспешно, но сте получили парите по друг начин.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleManualSubmit} className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Тип плащане</Label>
+                <Select value={manualType} onValueChange={(v: any) => {
+                  setManualType(v);
+                  setPackageId(v === 'promotion' ? '7days' : 'business_plus_monthly');
+                }}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="promotion">Промотиране на Салон</SelectItem>
+                    <SelectItem value="business_plus">Glaura Бизнес+</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>{manualType === 'promotion' ? 'ID на Бизнес (Salon ID)' : 'ID на Потребител (User UID)'}</Label>
+                <Input value={targetId} onChange={(e) => setTargetId(e.target.value)} placeholder="Копирайте ID-то от списъка" />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Пакет</Label>
+                <Select value={packageId} onValueChange={(v) => {
+                  setPackageId(v);
+                  const pkg = [...promotionPackages, ...businessPlusPackages].find(p => p.id === v);
+                  if (pkg) setManualAmount(pkg.price.toString());
+                }}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {manualType === 'promotion' ? 
+                      promotionPackages.map(p => <SelectItem key={p.id} value={p.id}>{p.name} ({p.price} EUR)</SelectItem>) :
+                      businessPlusPackages.map(p => <SelectItem key={p.id} value={p.id}>{p.name} ({p.price} EUR)</SelectItem>)
+                    }
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Сума (EUR)</Label>
+                  <Input type="number" value={manualAmount} onChange={(e) => setManualAmount(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label>PayPal/Stripe ID (опция)</Label>
+                  <Input value={manualTransactionId} onChange={(e) => setManualTransactionId(e.target.value)} placeholder="REF_123" />
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button type="submit" disabled={isSubmitting} className="w-full">
+                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Активирай и Запиши
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
 
       {payments.length === 0 ? (
         <Card className="text-center py-12">
