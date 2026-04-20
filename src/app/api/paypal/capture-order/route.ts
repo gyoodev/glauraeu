@@ -186,12 +186,25 @@ export async function POST(req: NextRequest) {
     
     // Idempotency check
     let paymentExists = false;
-    if (adminDb) {
-      const existingPayment = await adminDb.collection('promotionsPayments').doc(transactionId).get();
-      paymentExists = existingPayment.exists;
-    } else if (fallbackDb) {
-      const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'promotionsPayments', transactionId));
-      paymentExists = docSnap.exists();
+    let useAdmin = !!adminDb;
+
+    if (useAdmin) {
+      try {
+        const existingPayment = await adminDb!.collection('promotionsPayments').doc(transactionId).get();
+        paymentExists = existingPayment.exists;
+      } catch (e) {
+        console.error("Admin SDK Idempotency check failed, falling back:", e);
+        useAdmin = false; // Disable Admin SDK for the rest of this request
+      }
+    }
+    
+    if (!useAdmin && fallbackDb) {
+      try {
+        const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'promotionsPayments', transactionId));
+        paymentExists = docSnap.exists();
+      } catch (e) {
+        console.error("Fallback Idempotency check failed:", e);
+      }
     }
 
     if (paymentExists) {
@@ -207,14 +220,21 @@ export async function POST(req: NextRequest) {
       let salonName = 'Неизвестен салон';
       let ownerId = null;
 
-      if (adminDb) {
-        const salonDoc = await adminDb.collection('salons').doc(businessId).get();
-        salonData = salonDoc.data();
-        if (salonDoc.exists) {
-          salonName = salonData?.name;
-          ownerId = salonData?.ownerId;
+      if (useAdmin) {
+        try {
+          const salonDoc = await adminDb!.collection('salons').doc(businessId).get();
+          salonData = salonDoc.data();
+          if (salonDoc.exists) {
+            salonName = salonData?.name;
+            ownerId = salonData?.ownerId;
+          }
+        } catch (e) {
+          console.error("Admin SDK Salon fetch failed:", e);
+          useAdmin = false;
         }
-      } else if (fallbackDb) {
+      } 
+      
+      if (!useAdmin && fallbackDb) {
         const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'salons', businessId));
         salonData = docSnap.data();
         if (docSnap.exists()) {
@@ -227,14 +247,21 @@ export async function POST(req: NextRequest) {
       let ownerEmail = null;
 
       if (ownerId) {
-        if (adminDb) {
-          const ownerDoc = await adminDb.collection('users').doc(ownerId).get();
-          if (ownerDoc.exists) {
-            const ownerData = ownerDoc.data();
-            ownerName = ownerData?.name || null;
-            ownerEmail = ownerData?.email || null;
+        if (useAdmin) {
+          try {
+            const ownerDoc = await adminDb!.collection('users').doc(ownerId).get();
+            if (ownerDoc.exists) {
+              const ownerData = ownerDoc.data();
+              ownerName = ownerData?.name || null;
+              ownerEmail = ownerData?.email || null;
+            }
+          } catch (e) {
+            console.error("Admin SDK Owner fetch failed:", e);
+            useAdmin = false;
           }
-        } else if (fallbackDb) {
+        } 
+        
+        if (!useAdmin && fallbackDb) {
           const ownerSnap = await clientGetDoc(clientDoc(fallbackDb, 'users', ownerId));
           if (ownerSnap.exists()) {
             const ownerData = ownerSnap.data();
@@ -248,7 +275,7 @@ export async function POST(req: NextRequest) {
         isActive: true,
         packageId: chosenPackage.id,
         packageName: chosenPackage.name,
-        purchasedAt: adminDb ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
+        purchasedAt: useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
         expiresAt: expiryDate.toISOString(),
         paymentMethod: 'paypal',
         transactionId: captureId,
@@ -265,17 +292,24 @@ export async function POST(req: NextRequest) {
         status: 'completed',
         paymentMethod: 'paypal',
         transactionId: captureId,
-        createdAt: adminDb ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
+        createdAt: useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
         userId: ownerId,
         ownerName,
         ownerEmail,
         type: 'one_time',
       };
 
-      if (adminDb) {
-        await adminDb.collection('salons').doc(businessId).update({ promotion: newPromotion });
-        await adminDb.collection('promotionsPayments').doc(transactionId).set(paymentRecord);
-      } else if (fallbackDb) {
+      if (useAdmin) {
+        try {
+          await adminDb!.collection('salons').doc(businessId).update({ promotion: newPromotion });
+          await adminDb!.collection('promotionsPayments').doc(transactionId).set(paymentRecord);
+        } catch (e) {
+          console.error("Admin SDK Fulfillment failed:", e);
+          useAdmin = false;
+        }
+      } 
+      
+      if (!useAdmin && fallbackDb) {
         await clientUpdateDoc(clientDoc(fallbackDb, 'salons', businessId), { promotion: newPromotion });
         await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', transactionId), paymentRecord);
       }
@@ -284,10 +318,17 @@ export async function POST(req: NextRequest) {
       const userId = businessId; 
       let userData: any = null;
 
-      if (adminDb) {
-        const userDoc = await adminDb.collection("users").doc(userId).get();
-        userData = userDoc.data();
-      } else if (fallbackDb) {
+      if (useAdmin) {
+        try {
+          const userDoc = await adminDb!.collection("users").doc(userId).get();
+          userData = userDoc.data();
+        } catch (e) {
+          console.error("Admin SDK User fetch failed:", e);
+          useAdmin = false;
+        }
+      } 
+      
+      if (!useAdmin && fallbackDb) {
         const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'users', userId));
         userData = docSnap.data();
       }
@@ -307,17 +348,24 @@ export async function POST(req: NextRequest) {
         status: "completed",
         paymentMethod: "paypal",
         transactionId: captureId,
-        createdAt: adminDb ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
+        createdAt: useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
         userId: userId,
         ownerName: userData?.name || null,
         ownerEmail: userData?.email || null,
         type: "one_time",
       };
 
-      if (adminDb) {
-        await adminDb.collection("users").doc(userId).update(userUpdate);
-        await adminDb.collection("promotionsPayments").doc(transactionId).set(paymentRecord);
-      } else if (fallbackDb) {
+      if (useAdmin) {
+        try {
+          await adminDb!.collection("users").doc(userId).update(userUpdate);
+          await adminDb!.collection("promotionsPayments").doc(transactionId).set(paymentRecord);
+        } catch (e) {
+          console.error("Admin SDK User Fulfillment failed:", e);
+          useAdmin = false;
+        }
+      } 
+      
+      if (!useAdmin && fallbackDb) {
         await clientUpdateDoc(clientDoc(fallbackDb, 'users', userId), userUpdate as any);
         await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', transactionId), paymentRecord);
       }
