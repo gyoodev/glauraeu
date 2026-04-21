@@ -61,6 +61,7 @@ export default function AdminPaymentsPage() {
   const [lastManualId, setLastManualId] = useState('');
   const [selectedPayment, setSelectedPayment] = useState<PromotionPayment | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isCleaning, setIsCleaning] = useState(false);
 
   const [promotionPackages, setPromotionPackages] = useState([
     { id: '7days', name: 'Сребърен план', durationDays: 7, price: 5 },
@@ -340,7 +341,7 @@ export default function AdminPaymentsPage() {
           <Button 
             variant="outline" 
             onClick={async () => {
-              setIsLoading(true);
+              setIsCleaning(true);
               try {
                 const res = await fetch('/api/admin/cleanup-promotions', { method: 'POST' });
                 const data = await res.json();
@@ -348,15 +349,16 @@ export default function AdminPaymentsPage() {
                   title: "Статусът е обновен", 
                   description: `Изтекли: ${data.stats.salonsCleaned} салона и ${data.stats.usersCleaned} абонамента.` 
                 });
+                fetchPayments(); // Refresh the list to show updated statuses
               } catch (e) {
                 toast({ title: "Грешка", description: "Неуспешно обновяване на статусите.", variant: "destructive" });
               } finally {
-                setIsLoading(false);
+                setIsCleaning(false);
               }
             }}
-            disabled={isLoading}
+            disabled={isCleaning}
           >
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCcw className="h-4 w-4 mr-2" />}
+            {isCleaning ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCcw className="h-4 w-4 mr-2" />}
             Обнови статуси
           </Button>
 
@@ -433,8 +435,9 @@ export default function AdminPaymentsPage() {
           </DialogContent>
         </Dialog>
       </div>
+    </div>
 
-      {payments.length === 0 ? (
+    {payments.length === 0 ? (
         <Card className="text-center py-12">
            <CardHeader>
             <DollarSign className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
