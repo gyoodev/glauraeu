@@ -26,37 +26,41 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: route === '' ? 1 : 0.8,
   }));
 
-  // Guard clause in case the admin SDK didn't initialize
-  if (!adminDb) {
-    console.warn("sitemap.ts: Firebase Admin SDK not initialized, returning only static routes.");
-    return staticRoutes;
-  }
-
+  // Hybrid SDK logic
+  let salons: any[] = [];
   try {
-    // Fetch salon data from Firestore using the Admin SDK
-    const salonsCollectionRef = adminDb.collection('salons');
-    const q = salonsCollectionRef.where('status', '==', 'approved');
-    const querySnapshot = await q.get();
-
-    const salonUrls = querySnapshot.docs.map((doc: any) => {
-      // Using a mapper function is a good practice
-      const salonData = mapSalon(doc.data(), doc.id);
-      const salonName = salonData.name || ''; // Ensure salonName is not undefined
-      const slug = `${salonName.replace(/\s+/g, '_')}_${salonData.id}`;
-      
-      return {
-        url: `${baseUrl}/salons/${slug}`,
-        lastModified: new Date(salonData.lastUpdatedAt || salonData.createdAt || new Date()).toISOString(),
-        changeFrequency: 'weekly' as 'weekly',
-        priority: 0.9,
-      };
-    });
-
-    return [...staticRoutes, ...salonUrls];
-
+    if (adminDb) {
+      const querySnapshot = await adminDb.collection('salons').where('status', '==', 'approved').get();
+      salons = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } else {
+      throw new Error("Admin SDK not available");
+    }
   } catch (error) {
-    console.error("Error generating sitemap:", error);
-    // Return only static routes if there's an error fetching dynamic ones
-    return staticRoutes;
+    console.warn("Sitemap: Admin SDK failed, trying Client SDK fallback:", error);
+    try {
+      const { firestore } = await import('@/lib/firebase');
+      const { collection, query, where, getDocs } = await import('firebase/firestore');
+      
+      const q = query(collection(firestore, 'salons'), where('status', '==', 'approved'));
+      const snapshot = await getDocs(q);
+      salons = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (fallbackError) {
+      console.error("Sitemap: Both Admin and Client SDKs failed:", fallbackError);
+      return staticRoutes;
+    }
   }
+
+  const salonUrls = salons.map((salonData: any) => {
+    const salonName = salonData.name || '';
+    const slug = `${salonName.replace(/\s+/g, '_')}_${salonData.id}`;
+    
+    return {
+      url: `${baseUrl}/salons/${slug}`,
+      lastModified: new Date(salonData.lastUpdatedAt || salonData.createdAt || new Date()).toISOString(),
+      changeFrequency: 'weekly' as 'weekly',
+      priority: 0.9,
+    };
+  });
+
+  return [...staticRoutes, ...salonUrls];
 }

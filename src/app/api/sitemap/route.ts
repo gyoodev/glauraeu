@@ -25,25 +25,39 @@ const generateSitemap = async (): Promise<string> => {
     `;
   });
 
-  if (adminDb) {
+  let salons: any[] = [];
+  try {
+    if (adminDb) {
+      const querySnapshot = await adminDb.collection('salons').where('status', '==', 'approved').get();
+      salons = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } else {
+      throw new Error("Admin SDK not available");
+    }
+  } catch (error) {
+    console.warn("API Sitemap: Admin SDK failed, trying Client SDK fallback:", error);
     try {
-      const salonsSnapshot = await adminDb.collection('salons').where('status', '==', 'approved').get();
-      salonsSnapshot.forEach((doc: QueryDocumentSnapshot) => {
-        const salon = mapSalon(doc.data(), doc.id);
-        const slug = `${salon.name.replace(/\s+/g, '_')}_${salon.id}`;
-        sitemap += `
-          <url>
-            <loc>${baseUrl}/salons/${slug}</loc>
-            <lastmod>${new Date(salon.lastUpdatedAt || salon.createdAt || Date.now()).toISOString()}</lastmod>
-            <changefreq>weekly</changefreq>
-            <priority>0.9</priority>
-          </url>
-        `;
-      });
-    } catch (error) {
-      console.error("Error fetching dynamic routes for sitemap:", error);
+      const { firestore } = await import('@/lib/firebase');
+      const { collection, query, where, getDocs } = await import('firebase/firestore');
+      
+      const q = query(collection(firestore, 'salons'), where('status', '==', 'approved'));
+      const snapshot = await getDocs(q);
+      salons = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (fallbackError) {
+      console.error("API Sitemap: Both Admin and Client SDKs failed:", fallbackError);
     }
   }
+
+  salons.forEach((salon: any) => {
+    const slug = `${(salon.name || '').replace(/\s+/g, '_')}_${salon.id}`;
+    sitemap += `
+      <url>
+        <loc>${baseUrl}/salons/${slug}</loc>
+        <lastmod>${new Date(salon.lastUpdatedAt || salon.createdAt || Date.now()).toISOString()}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.9</priority>
+      </url>
+    `;
+  });
 
   sitemap += `</urlset>`;
   return sitemap;
