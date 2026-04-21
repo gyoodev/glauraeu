@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, DollarSign, Loader2, Search, ArrowUpDown, User } from 'lucide-react';
+import { AlertTriangle, DollarSign, Loader2, Search, ArrowUpDown, User, CheckCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { bg } from 'date-fns/locale';
 import { Input } from '@/components/ui/input';
