@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, DollarSign, Loader2, Search, ArrowUpDown, User, CheckCircle, Copy, Check, RefreshCcw } from 'lucide-react';
+import { AlertTriangle, DollarSign, Loader2, Search, ArrowUpDown, User, CheckCircle, Copy, Check, RefreshCcw, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import { bg } from 'date-fns/locale';
 import { Input } from '@/components/ui/input';
@@ -59,6 +59,8 @@ export default function AdminPaymentsPage() {
   const [manualTransactionId, setManualTransactionId] = useState('');
   const [showManualSuccess, setShowManualSuccess] = useState(false);
   const [lastManualId, setLastManualId] = useState('');
+  const [selectedPayment, setSelectedPayment] = useState<PromotionPayment | null>(null);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   const [promotionPackages, setPromotionPackages] = useState([
     { id: '7days', name: 'Сребърен план', durationDays: 7, price: 5 },
@@ -471,6 +473,7 @@ export default function AdminPaymentsPage() {
                     <TableHead> <Button variant="ghost" onClick={() => requestSort('amount')}>Сума <ArrowUpDown className="ml-2 h-4 w-4 inline-block" /></Button></TableHead>
                     <TableHead> <Button variant="ghost" onClick={() => requestSort('createdAt')}>Дата <ArrowUpDown className="ml-2 h-4 w-4 inline-block" /></Button></TableHead>
                     <TableHead>Статус</TableHead>
+                    <TableHead className="text-right">Действия</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="bg-card divide-y divide-border">
@@ -524,6 +527,19 @@ export default function AdminPaymentsPage() {
                           : <Badge variant="outline">{payment.status}</Badge>
                         }
                       </TableCell>
+                      <TableCell className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => {
+                            setSelectedPayment(payment);
+                            setIsDetailsOpen(true);
+                          }}
+                        >
+                          <Eye className="h-4 w-4 mr-2" />
+                          Детайли
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -533,6 +549,80 @@ export default function AdminPaymentsPage() {
         </Card>
       )}
 
+      {/* Details Dialog */}
+      <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Детайли за плащане</DialogTitle>
+            <DialogDescription>
+              Пълна информация за трансакцията
+            </DialogDescription>
+          </DialogHeader>
+          {selectedPayment && (
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Бизнес / Абонат</Label>
+                  <p className="font-medium">{selectedPayment.businessName}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Статус</Label>
+                  <div>
+                    {selectedPayment.status === 'completed' ? <Badge className="bg-green-500">Завършено</Badge> : <Badge variant="outline">{selectedPayment.status}</Badge>}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Сума</Label>
+                  <p className="font-medium text-primary text-lg">{selectedPayment.amount.toFixed(2)} {selectedPayment.currency}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Дата</Label>
+                  <p className="font-medium">{format(selectedPayment.createdAt.toDate(), 'dd.MM.yyyy HH:mm', { locale: bg })}</p>
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-muted-foreground">Пакет / Детайли</Label>
+                  <p className="font-medium">{selectedPayment.promotionDetails}</p>
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-muted-foreground">ID на трансакция (PayPal/Stripe)</Label>
+                  <div className="flex items-center gap-2">
+                    <code className="bg-muted px-2 py-1 rounded text-xs font-mono flex-grow">{selectedPayment.transactionId || 'N/A'}</code>
+                    {selectedPayment.transactionId && (
+                      <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => {
+                        navigator.clipboard.writeText(selectedPayment.transactionId!);
+                        toast({ title: "Копирано!" });
+                      }}>
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Собственик</Label>
+                  <p className="font-medium">{selectedPayment.ownerName || 'N/A'}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Имейл</Label>
+                  <p className="font-medium">{selectedPayment.ownerEmail || 'N/A'}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Метод на плащане</Label>
+                  <p className="font-medium capitalize">{selectedPayment.paymentMethod}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-muted-foreground">Тип</Label>
+                  <p className="font-medium">{selectedPayment.type === 'subscription' ? 'Абонамент' : 'Еднократна'}</p>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setIsDetailsOpen(false)} className="w-full">Затвори</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manual Success Dialog */}
       <Dialog open={showManualSuccess} onOpenChange={setShowManualSuccess}>
         <DialogContent>
           <DialogHeader>
