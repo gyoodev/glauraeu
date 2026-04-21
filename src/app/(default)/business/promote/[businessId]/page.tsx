@@ -18,6 +18,7 @@ import { bg } from 'date-fns/locale';
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js";
 import { loadStripe } from '@stripe/stripe-js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 
 
 
