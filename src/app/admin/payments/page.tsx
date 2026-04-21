@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, DollarSign, Loader2, Search, ArrowUpDown, User, CheckCircle } from 'lucide-react';
+import { AlertTriangle, DollarSign, Loader2, Search, ArrowUpDown, User, CheckCircle, Copy, Check, RefreshCcw } from 'lucide-react';
 import { format } from 'date-fns';
 import { bg } from 'date-fns/locale';
 import { Input } from '@/components/ui/input';
@@ -334,10 +334,34 @@ export default function AdminPaymentsPage() {
           Управление на плащания
         </h1>
         
-        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-          <DialogTrigger asChild>
-            <Button>Добави ръчно плащане</Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={async () => {
+              setIsLoading(true);
+              try {
+                const res = await fetch('/api/admin/cleanup-promotions', { method: 'POST' });
+                const data = await res.json();
+                toast({ 
+                  title: "Статусът е обновен", 
+                  description: `Изтекли: ${data.stats.salonsCleaned} салона и ${data.stats.usersCleaned} абонамента.` 
+                });
+              } catch (e) {
+                toast({ title: "Грешка", description: "Неуспешно обновяване на статусите.", variant: "destructive" });
+              } finally {
+                setIsLoading(false);
+              }
+            }}
+            disabled={isLoading}
+          >
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCcw className="h-4 w-4 mr-2" />}
+            Обнови статуси
+          </Button>
+
+          <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+            <DialogTrigger asChild>
+              <Button>Добави ръчно плащане</Button>
+            </DialogTrigger>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
               <DialogTitle>Добавяне на ръчно плащане</DialogTitle>
@@ -454,9 +478,24 @@ export default function AdminPaymentsPage() {
                     <TableRow key={payment.id}>
                       <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-foreground">{payment.businessName}</TableCell>
                       <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-foreground">
-                        <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono" title={payment.transactionId}>
-                          {payment.transactionId ? (payment.transactionId.length > 12 ? payment.transactionId.substring(0, 12) + '...' : payment.transactionId) : 'N/A'}
-                        </code>
+                        <div className="flex items-center gap-2 group">
+                          <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono" title={payment.transactionId}>
+                            {payment.transactionId ? (payment.transactionId.length > 12 ? payment.transactionId.substring(0, 12) + '...' : payment.transactionId) : 'N/A'}
+                          </code>
+                          {payment.transactionId && (
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => {
+                                navigator.clipboard.writeText(payment.transactionId!);
+                                toast({ title: "Копирано!", description: "ID на трансакцията е копирано." });
+                              }}
+                            >
+                              <Copy className="h-3 w-3" />
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-foreground">
                         <div className="flex items-center gap-2">
