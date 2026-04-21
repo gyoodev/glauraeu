@@ -57,6 +57,8 @@ export default function AdminPaymentsPage() {
   const [packageId, setPackageId] = useState('7days');
   const [manualAmount, setManualAmount] = useState('');
   const [manualTransactionId, setManualTransactionId] = useState('');
+  const [showManualSuccess, setShowManualSuccess] = useState(false);
+  const [lastManualId, setLastManualId] = useState('');
 
   const [promotionPackages, setPromotionPackages] = useState([
     { id: '7days', name: 'Сребърен план', durationDays: 7, price: 5 },
@@ -227,7 +229,9 @@ export default function AdminPaymentsPage() {
       }
 
       toast({ title: "Успех", description: "Плащането е записано и услугата е активирана" });
+      setLastManualId(transactionId);
       setIsModalOpen(false);
+      setShowManualSuccess(true);
       fetchPayments();
       // Reset form
       setTargetId('');
@@ -436,6 +440,7 @@ export default function AdminPaymentsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead> <Button variant="ghost" onClick={() => requestSort('businessName')}>Бизнес / Абонат <ArrowUpDown className="ml-2 h-4 w-4 inline-block" /></Button></TableHead>
+                    <TableHead>ID на плащане</TableHead>
                     <TableHead> <Button variant="ghost" onClick={() => requestSort('ownerName')}>Собственик <ArrowUpDown className="ml-2 h-4 w-4 inline-block" /></Button></TableHead>
                     <TableHead>Детайли</TableHead>
                     <TableHead>Тип</TableHead>
@@ -448,6 +453,11 @@ export default function AdminPaymentsPage() {
                   {sortedAndFilteredPayments.map(payment => (
                     <TableRow key={payment.id}>
                       <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-foreground">{payment.businessName}</TableCell>
+                      <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-foreground">
+                        <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono" title={payment.transactionId}>
+                          {payment.transactionId ? (payment.transactionId.length > 12 ? payment.transactionId.substring(0, 12) + '...' : payment.transactionId) : 'N/A'}
+                        </code>
+                      </TableCell>
                       <TableCell className="px-6 py-4 whitespace-nowrap text-sm text-foreground">
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4 text-muted-foreground"/>
@@ -483,6 +493,35 @@ export default function AdminPaymentsPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={showManualSuccess} onOpenChange={setShowManualSuccess}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-green-600">
+              <CheckCircle className="h-6 w-6" />
+              Плащането е записано успешно
+            </DialogTitle>
+            <DialogDescription>
+              Ръчното плащане беше отразено в системата и услугата е активирана за клиента.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="bg-muted p-4 rounded-lg space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Референтен номер:</span>
+              <span className="font-mono font-medium">{lastManualId}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Статус:</span>
+              <Badge className="bg-green-500">Завършено</Badge>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowManualSuccess(false)} className="w-full">
+              Затвори
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

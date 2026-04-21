@@ -373,6 +373,17 @@ function BusinessPlusContent() {
                                         title: "Успешено плащане",
                                         description: "Вашият Бизнес+ план е активиран успешно!",
                                     });
+                                    
+                                    setPaymentDetails({
+                                        id: data.orderID,
+                                        amount: selectedPlanDetails.price.toString(),
+                                        currency: PAYPAL_CURRENCY,
+                                        date: new Date().toISOString(),
+                                        description: `Абонамент за ${selectedPlanDetails.id}`,
+                                        paymentMethod: 'paypal'
+                                    });
+                                    setPaymentStatus('success');
+
                                     if (currentUser) {
                                         const profile = await getUserProfile(currentUser.uid);
                                         setUserProfile(profile);

@@ -372,32 +372,36 @@ export async function POST(req: NextRequest) {
     }
 
     // ===== Notify Admins =====
-    let adminUids: string[] = [];
-    if (adminDb) {
-      const adminUsersSnapshot = await adminDb.collection('users').where('role', '==', 'admin').get();
-      adminUids = adminUsersSnapshot.docs.map((doc: QueryDocumentSnapshot) => doc.id);
-    } else if (fallbackDb) {
-      const q = clientQuery(clientCollection(fallbackDb, 'users'), clientWhere('role', '==', 'admin'));
-      const querySnapshot = await clientGetDocs(q);
-      adminUids = querySnapshot.docs.map((doc: any) => doc.id);
-    }
+    try {
+      let adminUids: string[] = [];
+      if (useAdmin) {
+        const adminUsersSnapshot = await adminDb!.collection('users').where('role', '==', 'admin').get();
+        adminUids = adminUsersSnapshot.docs.map((doc: QueryDocumentSnapshot) => doc.id);
+      } else if (fallbackDb) {
+        const q = clientQuery(clientCollection(fallbackDb, 'users'), clientWhere('role', '==', 'admin'));
+        const querySnapshot = await clientGetDocs(q);
+        adminUids = querySnapshot.docs.map((doc: any) => doc.id);
+      }
 
-    if (adminUids.length > 0) {
-      const notificationMessage = 'Ново плащане за \'' + chosenPackage.name + '\' (' + chosenPackage.price + ' EUR) - PayPal ID:' + captureId;
-      const notification = {
-        message: notificationMessage,
-        createdAt: adminDb ? AdminTimestamp.fromDate(new Date()) : ClientTimestamp.fromDate(new Date()) as any,
-        read: false,
-      };
+      if (adminUids.length > 0) {
+        const notificationMessage = 'Ново плащане за \'' + chosenPackage.name + '\' (' + chosenPackage.price + ' EUR) - PayPal ID:' + captureId;
+        const notification = {
+          message: notificationMessage,
+          createdAt: useAdmin ? AdminTimestamp.fromDate(new Date()) : ClientTimestamp.fromDate(new Date()) as any,
+          read: false,
+        };
 
-      const promises = adminUids.map(uid => {
-        if (adminDb) {
-          return adminDb.collection('notifications').add({ ...notification, userId: uid });
-        } else if (fallbackDb) {
-          return clientAddDoc(clientCollection(fallbackDb, 'notifications'), { ...notification, userId: uid });
-        }
-      });
-      await Promise.all(promises);
+        const promises = adminUids.map(uid => {
+          if (useAdmin) {
+            return adminDb!.collection('notifications').add({ ...notification, userId: uid });
+          } else if (fallbackDb) {
+            return clientAddDoc(clientCollection(fallbackDb, 'notifications'), { ...notification, userId: uid });
+          }
+        });
+        await Promise.all(promises);
+      }
+    } catch (notifyErr) {
+      console.error("Admin notification failed (payment was still successful):", notifyErr);
     }
 
     return NextResponse.json({

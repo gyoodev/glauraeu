@@ -17,6 +17,7 @@ import { format, addDays, isFuture } from 'date-fns';
 import { bg } from 'date-fns/locale';
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js";
 import { loadStripe } from '@stripe/stripe-js';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 
 
@@ -37,6 +38,8 @@ export default function PromoteBusinessPage() {
   const businessId = typeof params?.businessId === 'string' ? params.businessId : null;
   const [paypalClientId, setPaypalClientId] = useState<string | null>(null);
   const [prices, setPrices] = useState<{ silver: number; gold: number; diamond: number }>({ silver: 5, gold: 15, diamond: 35 });
+  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [successPaymentId, setSuccessPaymentId] = useState<string | null>(null);
 
   useEffect(() => {
       fetch('/api/paypal/config')
@@ -328,7 +331,9 @@ export default function PromoteBusinessPage() {
                                                 title: "Успешено плащане",
                                                 description: "Промоцията беше активирана успешно!",
                                             });
-                                            router.push('/business/manage');
+                                            setSuccessPaymentId(data.orderID);
+                                            setShowSuccessDialog(true);
+                                            // router.push('/business/manage'); // Removed redirect to show dialog
                                         } catch (err: any) {
                                             console.error("Capture Error:", err);
                                             toast({ title: "Грешка", description: err.message, variant: "destructive" });
@@ -370,6 +375,35 @@ export default function PromoteBusinessPage() {
             )}
           </>
         )}
+
+        <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-green-600">
+                <CheckCircle className="h-6 w-6" />
+                Плащането е успешно!
+              </DialogTitle>
+              <DialogDescription>
+                Промоцията за Вашия салон беше активирана успешно. Вашият обект вече ще се появява на по-челни позиции.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="bg-muted p-4 rounded-lg space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">ID на плащане:</span>
+                <span className="font-mono font-medium">{successPaymentId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Статус:</span>
+                <Badge className="bg-green-500">Активен</Badge>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => router.push('/business/manage')} className="w-full">
+                Към управление на бизнеси
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
   );
 }
