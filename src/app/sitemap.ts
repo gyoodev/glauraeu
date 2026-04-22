@@ -1,8 +1,7 @@
 
 import { MetadataRoute } from 'next';
-import { adminDb } from '@/lib/firebaseAdmin'; // Use adminDb for server-side fetching
-import { mapSalon } from '@/utils/mappers';
-import type { Salon } from '@/types';
+import { adminDb } from '@/lib/firebaseAdmin';
+import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
 const baseUrl = 'https://glowy.bg'; 
 
@@ -31,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     if (adminDb) {
       const querySnapshot = await adminDb.collection('salons').where('status', '==', 'approved').get();
-      salons = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      salons = querySnapshot.docs.map((doc: QueryDocumentSnapshot) => ({ id: doc.id, ...doc.data() }));
     } else {
       throw new Error("Admin SDK not available");
     }
