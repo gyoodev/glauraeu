@@ -29,7 +29,7 @@ const generateSitemap = async (): Promise<string> => {
   try {
     if (adminDb) {
       const querySnapshot = await adminDb.collection('salons').where('status', '==', 'approved').get();
-      salons = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      salons = querySnapshot.docs.map((doc: QueryDocumentSnapshot) => ({ id: doc.id, ...doc.data() }));
     } else {
       throw new Error("Admin SDK not available");
     }
