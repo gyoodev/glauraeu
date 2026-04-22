@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Gift, Edit, Loader2, Users } from 'lucide-react';
+import { AlertTriangle, Gift, Edit, Loader2, Users, RefreshCcw, CalendarClock } from 'lucide-react';
 import { format, isFuture, parseISO, addDays } from 'date-fns';
 import { bg } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
@@ -59,7 +59,8 @@ export default function AdminPromotionsPage() {
 
       const allPromotions: ExtendedPromotion[] = [];
       allSalons.forEach(salon => {
-        if (salon.promotion && salon.promotion.type === 'one_time') {
+        // Show any salon with a promotion record (from payment or admin grant)
+        if (salon.promotion) {
           allPromotions.push({
             ...salon.promotion,
             salonId: salon.id,
@@ -193,14 +194,20 @@ export default function AdminPromotionsPage() {
 
   return (
     <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8 space-y-8">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center">
-          <Gift className="mr-3 h-8 w-8 text-primary" />
-          Управление на Промоции
-        </h1>
-        <p className="text-lg text-muted-foreground">
-          Преглед, активиране и деактивиране на промоции и абонаменти в платформата.
-        </p>
+      <header className="flex justify-between items-start">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center">
+            <Gift className="mr-3 h-8 w-8 text-primary" />
+            Управление на Промоции
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            Преглед, активиране и деактивиране на промоции и абонаменти в платформата.
+          </p>
+        </div>
+        <Button variant="outline" onClick={fetchAllData} disabled={isLoading}>
+          {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCcw className="h-4 w-4 mr-2" />}
+          Обнови
+        </Button>
       </header>
 
       <Card>
@@ -319,17 +326,36 @@ export default function AdminPromotionsPage() {
                 <TableRow>
                   <TableHead>Име на Потребител</TableHead>
                   <TableHead>Имейл</TableHead>
-                  <TableHead>Stripe Customer ID</TableHead>
+                  <TableHead>Изтича на</TableHead>
+                  <TableHead>Статус</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {businessPlusUsers.map((user) => (
+                {businessPlusUsers.map((user) => {
+                  const expiryDate = user.businessPlusExpiresAt ? new Date(user.businessPlusExpiresAt) : null;
+                  const isActive = expiryDate ? isFuture(expiryDate) : true; // if no date, treat as active (admin grant)
+                  return (
                     <TableRow key={user.id}>
                       <TableCell className="font-medium">{user.name}</TableCell>
                       <TableCell>{user.email}</TableCell>
-                      <TableCell className="font-mono text-xs">{user.stripeCustomerId || 'N/A'}</TableCell>
+                      <TableCell>
+                        {expiryDate ? (
+                          <div className="flex items-center gap-1">
+                            <CalendarClock className="h-4 w-4 text-muted-foreground" />
+                            {format(expiryDate, 'dd.MM.yyyy HH:mm', { locale: bg })}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">Без срок</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={isActive ? 'default' : 'secondary'} className={isActive ? 'bg-green-500 hover:bg-green-600' : ''}>
+                          {isActive ? 'Активен' : 'Изтекъл'}
+                        </Badge>
+                      </TableCell>
                     </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
            )}
