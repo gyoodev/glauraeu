@@ -95,8 +95,8 @@ const config = {
           'to': { backgroundPosition: '-200% 0' },
         },
         'toast-progress': {
-          '0%': { width: '100%' },
-          '100%': { width: '0%' },
+          'from': { transform: 'scaleX(1)' },
+          'to': { transform: 'scaleX(0)' },
         }
       },
       animation: {
@@ -104,7 +104,7 @@ const config = {
         "accordion-up": "accordion-up 0.2s ease-out",
         'ping-slow': 'ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite',
         'rotate-border': 'rotate-border 4s linear infinite',
-        'toast-progress': 'toast-progress 3s linear forwards',
+        'toast-progress': 'toast-progress 2s linear forwards',
       },
        fontFamily: {
         sans: ['Geist', 'sans-serif'],
