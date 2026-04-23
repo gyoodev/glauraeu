@@ -63,8 +63,6 @@ function BusinessPlusContent() {
   const [paymentStatus, setPaymentStatus] = useState<'success' | 'error' | 'pending' | null>(null);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails | null>(null);
 
-  }, []);
-
   useEffect(() => {
     const fetchDynamicPrices = async () => {
       try {
