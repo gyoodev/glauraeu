@@ -10,16 +10,25 @@ if (!admin.apps.length) {
 
   if (privateKey && clientEmail && projectId) {
     try {
+      let formattedKey = privateKey;
+      if (formattedKey.startsWith('"') && formattedKey.endsWith('"')) {
+        formattedKey = formattedKey.slice(1, -1);
+      }
+      formattedKey = formattedKey.replace(/\\n/g, '\n');
+
       admin.initializeApp({
         credential: admin.credential.cert({
           projectId: projectId,
           clientEmail: clientEmail,
-          privateKey: privateKey.replace(/\\n/g, '\n'),
+          privateKey: formattedKey,
         }),
       });
+      console.log('Firebase Admin initialized successfully.');
     } catch (error: any) {
-      // Avoid logging sensitive info
+      console.error('Firebase Admin initialization error:', error.message);
     }
+  } else {
+    console.warn('Firebase Admin credentials missing from environment.');
   }
 }
 

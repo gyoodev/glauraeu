@@ -321,8 +321,11 @@ export async function POST(req: NextRequest) {
           fulfilled = true;
         } catch (fallbackErr) {
           console.error("Fallback SDK Salon Fulfillment failed:", fallbackErr);
-          // PayPal captured money — log for manual recovery but don't block success
         }
+      }
+
+      if (!fulfilled) {
+        throw new Error("Плащането бе успешно в PayPal, но възникна грешка при запазване в базата данни. Моля, свържете се с нас с PayPal ID: " + captureId);
       }
 
     } else {
@@ -394,8 +397,11 @@ export async function POST(req: NextRequest) {
           fulfilled = true;
         } catch (fallbackErr) {
           console.error("Fallback SDK Business+ Fulfillment failed:", fallbackErr);
-          // PayPal captured money — log for manual recovery but don't block success
         }
+      }
+
+      if (!fulfilled) {
+        throw new Error("Плащането бе успешно в PayPal, но възникна грешка при активиране на абонамента. Моля, свържете се с нас с PayPal ID: " + captureId);
       }
     }
 
