@@ -250,7 +250,7 @@ export function Header() {
               </Button>
             );
           })}
-          {isLoggedIn && userRole === 'business' && (
+          {isLoggedIn && (userRole === 'business' || userRole === 'business+') && (
             <Button variant="ghost" asChild>
               <Link href="/business/manage">Управление на Бизнеса</Link>
             </Button>
@@ -394,7 +394,7 @@ export function Header() {
                     </Button>
                   );
                 })}
-                {isLoggedIn && userRole === 'business' && (
+                {isLoggedIn && (userRole === 'business' || userRole === 'business+') && (
                    <Button variant="ghost" asChild className="justify-start text-base py-3" onClick={() => setIsMobileMenuOpen(false)}>
                     <Link href="/business/manage">Управление на Бизнеса</Link>
                   </Button>

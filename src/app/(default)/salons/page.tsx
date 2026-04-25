@@ -45,8 +45,10 @@ export default function SalonsPage() {
   }, []);
 
 
-  const getCategorizedServices = (): CategorizedService[] => {
+  const getCategorizedServices = (salons: Salon[]): CategorizedService[] => {
       const categoriesMap: Record<string, { id: string; name: string }[]> = {};
+      
+      // 1. Add standard services from mock data
       allMockServices.forEach(service => {
         if (service.category) {
           if (!categoriesMap[service.category]) {
@@ -55,13 +57,30 @@ export default function SalonsPage() {
           categoriesMap[service.category].push({ id: service.id, name: service.name });
         }
       });
+
+      // 2. Add services from actual salons to ensure custom services/categories are filtered
+      salons.forEach(salon => {
+        salon.services?.forEach(service => {
+          if (service.category) {
+            if (!categoriesMap[service.category]) {
+              categoriesMap[service.category] = [];
+            }
+            // Check if this specific service name is already in the category to avoid duplicates
+            const alreadyExists = categoriesMap[service.category].some(s => s.name === service.name);
+            if (!alreadyExists) {
+              categoriesMap[service.category].push({ id: service.id, name: service.name });
+            }
+          }
+        });
+      });
+
       return Object.keys(categoriesMap).map(categoryName => ({
         category: categoryName,
         services: categoriesMap[categoryName],
       })).sort((a, b) => a.category.localeCompare(b.category, 'bg'));
   }
 
-  const categorizedServices = getCategorizedServices();
+  const categorizedServices = getCategorizedServices(salonsData.allSalons);
 
   return (
      <div className="container mx-auto py-10 px-6">

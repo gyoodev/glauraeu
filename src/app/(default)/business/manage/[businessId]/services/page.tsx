@@ -21,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { auth } from '@/lib/firebase';
-import { mockServices as predefinedServices } from '@/lib/mock-data';
+import { mockServices as predefinedServices, SERVICE_CATEGORIES } from '@/lib/mock-data';
 import type { Service, Salon } from '@/types';
 import { mapSalon } from '@/utils/mappers';
 import { AlertTriangle, ArrowLeft, Loader2, PlusCircle, Scissors, Trash2, Edit } from 'lucide-react';
@@ -40,7 +40,7 @@ const serviceSchema = z.object({
 
 const manualServiceSchema = serviceSchema.omit({ id: true, category: true }); // Omit id for manual creation
 
-type ManualServiceFormValues = z.infer<typeof manualServiceSchema>;
+type ManualServiceFormValues = z.infer<typeof manualServiceSchema> & { category: string };
 type EditServiceFormValues = z.infer<typeof serviceSchema>;
 
 export default function ServicesManagementPage() {
@@ -66,6 +66,7 @@ export default function ServicesManagementPage() {
       description: '',
       price: 0,
       duration: 30,
+      category: 'Други',
     },
   });
 
@@ -161,7 +162,7 @@ export default function ServicesManagementPage() {
 
   const onManualSubmit: SubmitHandler<ManualServiceFormValues> = async (data) => {
     if (!salon) return;
-    const newService: Service = { ...data, id: uuidv4(), category: 'Други' };
+    const newService: Service = { ...data, id: uuidv4() };
     const currentServices = salon.services || [];
     if (currentServices.some(s => s.name.toLowerCase() === newService.name.toLowerCase())) {
       toast({ title: 'Услугата вече съществува', description: `Услуга с име "${newService.name}" вече е в списъка.`, variant: 'destructive' });
@@ -274,6 +275,24 @@ export default function ServicesManagementPage() {
                      <FormField control={manualForm.control} name="price" render={({ field }) => (<FormItem><FormLabel>Цена (лв.)</FormLabel><FormControl><Input type="number" placeholder="50" {...field} /></FormControl><FormMessage /></FormItem>)} />
                      <FormField control={manualForm.control} name="duration" render={({ field }) => (<FormItem><FormLabel>Продълж. (мин.)</FormLabel><FormControl><Input type="number" placeholder="60" {...field} /></FormControl><FormMessage /></FormItem>)} />
                   </div>
+                  <FormField control={manualForm.control} name="category" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Категория</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Изберете категория" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {SERVICE_CATEGORIES.map(cat => (
+                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
                 </CardContent>
                 <CardFooter>
                   <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Добави услуга</Button>
@@ -344,6 +363,24 @@ export default function ServicesManagementPage() {
                             <FormField control={editForm.control} name="price" render={({ field }) => (<FormItem><FormLabel>Цена (лв.)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             <FormField control={editForm.control} name="duration" render={({ field }) => (<FormItem><FormLabel>Продължителност (мин.)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                         </div>
+                        <FormField control={editForm.control} name="category" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Категория</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Изберете категория" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {SERVICE_CATEGORIES.map(cat => (
+                                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setIsEditModalOpen(false)}>Отказ</Button>
                             <Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Запази промените</Button>

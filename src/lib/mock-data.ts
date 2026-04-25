@@ -1,22 +1,35 @@
 
 import type { Salon, Service, Review, UserProfile, Booking } from '@/types';
-import { Scissors, Brush, Palette, Sparkles, Droplets, Sun, Hand, Flame, Eye, ArrowUpCircle, type Icon as LucideIcon } from 'lucide-react';
+import { Scissors, Brush, Palette, Sparkles, Droplets, Sun, Hand, Flame, Eye, ArrowUpCircle, User, Zap, Heart, MoreHorizontal, type Icon as LucideIcon } from 'lucide-react';
 import { CircleStop } from 'lucide-react';
+
+export const SERVICE_CATEGORIES = [
+  'Фризьорски услуги',
+  'Бръснарски услуги',
+  'Маникюр и Педикюр',
+  'Козметични процедури',
+  'Масажи и СПА',
+  'Мигли и вежди',
+  'Грим',
+  'Епилация и депилация',
+  'Грижа за тялото',
+  'Други'
+] as const;
 
 export const mockServices: Service[] = [
   // Women's Hair
-  { id: 's1', name: 'Дамска подстрижка', category: 'Дамски фризьорски услуги', description: 'Шампоан, подстригване и стилизиране за жени.', price: 60, duration: 60, categoryIcon: Scissors },
-  { id: 's1a', name: 'Дамска прическа с изправяне/къдрене', category: 'Дамски фризьорски услуги', description: 'Измиване, изсушаване и стилизиране по желание.', price: 50, duration: 75, categoryIcon: Scissors },
-  { id: 's1b', name: 'Официална дамска прическа', category: 'Дамски фризьорски услуги', description: 'Стилизиране за специални поводи.', price: 80, duration: 90, categoryIcon: Scissors },
+  { id: 's1', name: 'Дамска подстрижка', category: 'Фризьорски услуги', description: 'Шампоан, подстригване и стилизиране за жени.', price: 60, duration: 60, categoryIcon: Scissors },
+  { id: 's1a', name: 'Дамска прическа с изправяне/къдрене', category: 'Фризьорски услуги', description: 'Измиване, изсушаване и стилизиране по желание.', price: 50, duration: 75, categoryIcon: Scissors },
+  { id: 's1b', name: 'Официална дамска прическа', category: 'Фризьорски услуги', description: 'Стилизиране за специални поводи.', price: 80, duration: 90, categoryIcon: Scissors },
   // Men's Hair
-  { id: 's2', name: 'Мъжка подстрижка', category: 'Мъжки фризьорски услуги', description: 'Класическо мъжко подстригване и стилизиране.', price: 40, duration: 45, categoryIcon: Scissors },
-  { id: 's2a', name: 'Оформяне на брада', category: 'Мъжки фризьорски услуги', description: 'Подстригване и оформяне на брада с бръснене.', price: 25, duration: 30, categoryIcon: Scissors },
-  { id: 's2b', name: 'Мъжка прическа с бръснене', category: 'Мъжки фризьорски услуги', description: 'Подстригване и класическо бръснене.', price: 55, duration: 60, categoryIcon: Scissors },
+  { id: 's2', name: 'Мъжка подстрижка', category: 'Фризьорски услуги', description: 'Класическо мъжко подстригване и стилизиране.', price: 40, duration: 45, categoryIcon: Scissors },
+  { id: 's2a', name: 'Оформяне на брада', category: 'Бръснарски услуги', description: 'Подстригване и оформяне на брада с бръснене.', price: 25, duration: 30, categoryIcon: User },
+  { id: 's2b', name: 'Класическо бръснене', category: 'Бръснарски услуги', description: 'Класическо бръснене с бръснач.', price: 55, duration: 60, categoryIcon: User },
   // Coloring
-  { id: 's3', name: 'Цялостно боядисване', category: 'Боядисване', description: 'Еднопроцесно боядисване на цялата коса.', price: 120, duration: 120, categoryIcon: Palette },
-  { id: 's4', name: 'Кичури', category: 'Боядисване', description: 'Частични или цели кичури.', price: 150, duration: 180, categoryIcon: Sparkles },
-  { id: 's4a', name: 'Балеаж / Омбре', category: 'Боядисване', description: 'Техника за изсветляване на косата с плавни преходи.', price: 180, duration: 240, categoryIcon: Sparkles },
-  { id: 's4b', name: 'Тониране', category: 'Боядисване', description: 'Освежаване на цвета или неутрализиране на нежелани оттенъци.', price: 70, duration: 90, categoryIcon: Palette },
+  { id: 's3', name: 'Цялостно боядисване', category: 'Фризьорски услуги', description: 'Еднопроцесно боядисване на цялата коса.', price: 120, duration: 120, categoryIcon: Palette },
+  { id: 's4', name: 'Кичури', category: 'Фризьорски услуги', description: 'Частични или цели кичури.', price: 150, duration: 180, categoryIcon: Sparkles },
+  { id: 's4a', name: 'Балеаж / Омбре', category: 'Фризьорски услуги', description: 'Техника за изсветляване на косата с плавни преходи.', price: 180, duration: 240, categoryIcon: Sparkles },
+  { id: 's4b', name: 'Тониране', category: 'Фризьорски услуги', description: 'Освежаване на цвета или неутрализиране на нежелани оттенъци.', price: 70, duration: 90, categoryIcon: Palette },
   // Nail Procedures
   { id: 's5', name: 'Класически маникюр', category: 'Маникюр и Педикюр', description: 'Почистване, оформяне и лакиране на ноктите.', price: 35, duration: 45, categoryIcon: Brush },
   { id: 's5a', name: 'Гелак (маникюр)', category: 'Маникюр и Педикюр', description: 'Поставяне на дълготраен гел лак.', price: 45, duration: 60, categoryIcon: Brush },
@@ -24,18 +37,21 @@ export const mockServices: Service[] = [
   { id: 's6', name: 'Класически педикюр', category: 'Маникюр и Педикюр', description: 'Релаксиращ педикюр с масаж и лак.', price: 50, duration: 60, categoryIcon: Droplets },
   { id: 's6a', name: 'Гелак (педикюр)', category: 'Маникюр и Педикюр', description: 'Поставяне на дълготраен гел лак на краката.', price: 60, duration: 75, categoryIcon: Droplets },
   // Facial Procedures
-  { id: 's7', name: 'Почистваща процедура за лице', category: 'Козметични процедури за лице', description: 'Дълбоко почистване и хидратация.', price: 90, duration: 75, categoryIcon: Sun },
-  { id: 's7a', name: 'Процедура за лице с маска', category: 'Козметични процедури за лице', description: 'Индивидуално подбрана маска според типа кожа.', price: 70, duration: 60, categoryIcon: Sun },
-  { id: 's7b', name: 'Терапия за околоочен контур', category: 'Козметични процедури за лице', description: 'Специализирана грижа за нежната кожа около очите.', price: 50, duration: 45, categoryIcon: Sun },
+  { id: 's7', name: 'Почистваща процедура за лице', category: 'Козметични процедури', description: 'Дълбоко почистване и хидратация.', price: 90, duration: 75, categoryIcon: Sun },
+  { id: 's7a', name: 'Процедура за лице с маска', category: 'Козметични процедури', description: 'Индивидуално подбрана маска според типа кожа.', price: 70, duration: 60, categoryIcon: Sun },
+  { id: 's7b', name: 'Терапия за околоочен контур', category: 'Козметични процедури', description: 'Специализирана грижа за нежната кожа около очите.', price: 50, duration: 45, categoryIcon: Sun },
   // Massages
-  { id: 'm1', name: 'Класически масаж на цяло тяло', category: 'Масажи', description: 'Релаксиращ масаж за облекчаване на напрежението.', price: 80, duration: 60, categoryIcon: CircleStop },
-  { id: 'm2', name: 'Частичен масаж (гръб/врат)', category: 'Масажи', description: 'Таргетиран масаж за конкретни зони.', price: 50, duration: 30, categoryIcon: CircleStop },
-  { id: 'm3', name: 'Спортен масаж', category: 'Масажи', description: 'По-дълбок масаж за спортисти или при мускулни болки.', price: 90, duration: 75, categoryIcon: CircleStop },
+  { id: 'm1', name: 'Класически масаж на цяло тяло', category: 'Масажи и СПА', description: 'Релаксиращ масаж за облекчаване на напрежението.', price: 80, duration: 60, categoryIcon: Droplets },
+  { id: 'm2', name: 'Частичен масаж (гръб/врат)', category: 'Масажи и СПА', description: 'Таргетиран масаж за конкретни зони.', price: 50, duration: 30, categoryIcon: Droplets },
+  { id: 'm3', name: 'Спортен масаж', category: 'Масажи и СПА', description: 'По-дълбок масаж за спортисти или при мускулни болки.', price: 90, duration: 75, categoryIcon: Droplets },
   // Eyelash & Eyebrow
   { id: 'ee1', name: 'Оформяне на вежди', category: 'Мигли и вежди', description: 'Професионално оформяне на вежди с пинсета или конец.', price: 25, duration: 30, categoryIcon: Eye },
   { id: 'ee2', name: 'Боядисване на вежди', category: 'Мигли и вежди', description: 'Боядисване на вежди за по-изразителен поглед.', price: 20, duration: 20, categoryIcon: Eye },
   { id: 'ee3', name: 'Поставяне на мигли (косъм по косъм)', category: 'Мигли и вежди', description: 'Удължаване и сгъстяване на миглите чрез техника косъм по косъм.', price: 120, duration: 120, categoryIcon: ArrowUpCircle },
   { id: 'ee4', name: 'Поддръжка на мигли', category: 'Мигли и вежди', description: 'Поддръжка и попълване на поставени мигли.', price: 60, duration: 60, categoryIcon: ArrowUpCircle },
+  // Epilation
+  { id: 'e1', name: 'Кола маска - цели крака', category: 'Епилация и депилация', description: 'Епилация с топла кола маска.', price: 40, duration: 45, categoryIcon: Zap },
+  { id: 'e2', name: 'Фотоепилация', category: 'Епилация и депилация', description: 'Дълготрайно обезкосмяване.', price: 100, duration: 60, categoryIcon: Zap },
 ];
 
 // New categories for Eyelashes and Eyebrows - This is now merged into mockServices
