@@ -19,13 +19,10 @@ service cloud.firestore {
     // Helper function to check if the requester is a business user
 
     function isBusinessUser() {
-
       return request.auth != null &&
-
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'business';
-
+             (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'business' ||
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'business+');
     }
 
         // Users collection
@@ -77,8 +74,18 @@ service cloud.firestore {
                       (request.auth == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['promotion']));
 
       // Only admins can delete salons.
-
       allow delete: if isAdmin();
+
+      // Staff subcollection
+      match /staff/{staffId} {
+        allow read: if true; // Publicly readable for booking
+        allow write: if (request.auth != null && get(/databases/$(database)/documents/salons/$(salonId)).data.ownerId == request.auth.uid) || isAdmin();
+      }
+
+      // CRM Clients subcollection (Notes)
+      match /clients/{clientId} {
+        allow read, write: if (request.auth != null && get(/databases/$(database)/documents/salons/$(salonId)).data.ownerId == request.auth.uid) || isAdmin();
+      }
 
     }
 
