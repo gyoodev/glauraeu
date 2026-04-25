@@ -11,7 +11,7 @@ import type { UserProfile, Salon, Booking } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import { PlusCircle, Edit3, Eye, List, CalendarCheck, Gift, MessageSquareText, BarChart3, LineChart as LineChartIcon, Scissors, CalendarDays, Zap, Info, TrendingUp, Users, Activity } from 'lucide-react';
+import { PlusCircle, Edit3, Eye, List, CalendarCheck, Gift, MessageSquareText, BarChart3, LineChart as LineChartIcon, Scissors, CalendarDays, Zap, Info, TrendingUp, Users, Activity, BadgePercent } from 'lucide-react';
 import Image from 'next/image'; 
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, subMonths } from 'date-fns';
