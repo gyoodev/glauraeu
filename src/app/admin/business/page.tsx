@@ -28,7 +28,7 @@ const allBadgeTypes: BadgeType[] = [
   'top_rated', 'client_favorite', 'verified', 'premium_partner', 'newly_listed', 'excellent_service',
   'consistent_partner', 'most_booked_month', 'reservations_100', 'gold_rating', 'best_value',
   'customer_service_star', 'photos_verified', 'fast_response', 'punctual_partner',
-  'elite_partner', 'eco_friendly', 'trendsetter'
+  'elite_partner', 'eco_friendly', 'trendsetter', 'business_plus'
 ];
 
 const badgeTranslations: Record<BadgeType, string> = {
@@ -50,6 +50,7 @@ const badgeTranslations: Record<BadgeType, string> = {
   elite_partner: 'Елитен партньор',
   eco_friendly: 'Еко Салон',
   trendsetter: 'Моден лидер',
+  business_plus: 'Glaura Бизнес+',
 };
 
 // This function calculates badges that are assigned automatically based on salon data.
@@ -76,6 +77,10 @@ function getDynamicBadges(salon: Salon): BadgeType[] {
   const isPromoted = salon.promotion?.isActive && salon.promotion.expiresAt && isFuture(new Date(salon.promotion.expiresAt));
   if(isPromoted) {
       dynamicBadges.push('premium_partner');
+  }
+  
+  if (salon.isBusinessPlus) {
+      dynamicBadges.push('business_plus');
   }
 
   // Combine dynamic badges with manually assigned ones, ensuring no duplicates

@@ -5,7 +5,7 @@ import React from 'react';
 import {
   Award, ShieldCheck, Crown, Sparkles, CalendarCheck, CalendarCheck2,
   Flame, PartyPopper, Gem, BadgePercent, HeartHandshake, BadgeCheck,
-  Rabbit, Clock, Diamond, Leaf, Wand2
+  Rabbit, Clock, Diamond, Leaf, Wand2, Zap
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import type { BadgeType } from '@/types';
@@ -16,6 +16,7 @@ const badgeInfo: Record<BadgeType, { icon: React.ElementType; label: string; cla
   top_rated: { icon: Award, label: 'Топ Рейтинг', className: 'bg-amber-400/20 text-amber-600 border-amber-400/50', description: 'Присъжда се на салони със среден рейтинг над 4.5 от поне 10 отзива.', type: 'Автоматична' },
   newly_listed: { icon: Sparkles, label: 'Нов в Glaura', className: 'bg-teal-400/20 text-teal-600 border-teal-400/50', description: 'За всички салони, добавени в платформата през последните 7 дни.', type: 'Автоматична' },
   premium_partner: { icon: Crown, label: 'Промотиран', className: 'bg-purple-400/20 text-purple-600 border-purple-400/50', description: 'За салони с активен промоционален пакет, които получават по-голяма видимост.', type: 'Автоматична' },
+  business_plus: { icon: Crown, label: 'Premium Salon', className: 'bg-gradient-to-r from-amber-200 to-yellow-400 text-yellow-900 border-yellow-500 shadow-md font-semibold', description: 'Салони с активен абонамент за Бизнес+, предлагащи разширени функции и премиум обслужване.', type: 'Автоматична' },
   
   // Manually assigned badges
   verified: { icon: ShieldCheck, label: 'Потвърден', className: 'bg-blue-400/20 text-blue-600 border-blue-400/50', description: 'Присъжда се ръчно от администратор след проверка на профила за достоверност.', type: 'Ръчна' },
@@ -45,7 +46,7 @@ const badgeInfo: Record<BadgeType, { icon: React.ElementType; label: string; cla
 
 
 const badgeCategories = {
-  "Основни Значки": ['top_rated', 'newly_listed', 'premium_partner', 'verified'],
+  "Основни Значки": ['top_rated', 'newly_listed', 'premium_partner', 'business_plus', 'verified'],
   "Значки за Активност и Качество": ['consistent_partner', 'most_booked_month', 'reservations_100', 'gold_rating', 'best_value', 'customer_service_star'],
   "Значки за Доверие и Специални Отличия": ['photos_verified', 'fast_response', 'punctual_partner', 'elite_partner', 'eco_friendly', 'trendsetter'],
 };
