@@ -202,7 +202,7 @@ export default function CRMPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex justify-between items-center">
                   <span className="truncate">{client.name}</span>
-                  {client.notes && <FileText className="h-4 w-4 text-teal-500 flex-shrink-0" title="Има бележки" />}
+                  {client.notes && <span title="Има бележки"><FileText className="h-4 w-4 text-teal-500 flex-shrink-0" /></span>}
                 </CardTitle>
                 <CardDescription className="flex flex-col gap-1 mt-2">
                   {client.phone && <span className="flex items-center text-xs"><Phone className="h-3 w-3 mr-1" /> {client.phone}</span>}
