@@ -6,7 +6,7 @@ import type { Review, Salon, Service, UserProfile, WorkingHoursStructure, Bookin
 import dynamic from 'next/dynamic';
 import { getFirestore, collection, query, where, getDocs, limit, doc, getDoc, addDoc, updateDoc, Timestamp, orderBy, arrayUnion, arrayRemove, startAfter } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { Star, MapPin, Phone, ThumbsUp, MessageSquare, Sparkles, Image as ImageIcon, CalendarDays, Info, Clock, Scissors, Gift, Heart, AlertTriangle, HeartOff, Euro, ArrowRightLeft, CalendarCheck, Loader2, CheckCircle, Award, ShieldCheck, Crown, CalendarCheck2, Flame, PartyPopper, Gem, BadgePercent, HeartHandshake, BadgeCheck, Rabbit, Diamond, Leaf, Wand2, Navigation, Video, Zap } from 'lucide-react';
+import { Star, MapPin, Phone, ThumbsUp, MessageSquare, Sparkles, Image as ImageIcon, CalendarDays, Info, Clock, Scissors, Gift, Heart, AlertTriangle, HeartOff, Euro, ArrowRightLeft, CalendarCheck, Loader2, CheckCircle, Award, ShieldCheck, Crown, CalendarCheck2, Flame, PartyPopper, Gem, BadgePercent, HeartHandshake, BadgeCheck, Rabbit, Diamond, Leaf, Wand2, Navigation, Video, Zap, UserCircle2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from '@/components/ui/skeleton';
 import { createBooking, auth, getUserProfile, firestore as db } from '@/lib/firebase';
