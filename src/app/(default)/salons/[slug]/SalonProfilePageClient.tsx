@@ -481,7 +481,6 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
           <div className="space-y-6"><Skeleton className="h-10 w-full" /><Skeleton className="h-64 w-full" /></div>
         </div>
       </div>
-    </div>
     );
   }
 
