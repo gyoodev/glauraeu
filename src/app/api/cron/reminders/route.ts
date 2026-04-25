@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       .where('status', 'in', ['pending', 'confirmed'])
       .get();
 
-    const bookings = bookingsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const bookings = bookingsSnapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
     
     // Filter by date (since firestore doesn't support inequality on one field and equality on another easily without index)
     // Actually, we can just filter in JS if the volume is manageable
