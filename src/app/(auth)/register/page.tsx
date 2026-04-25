@@ -21,7 +21,7 @@ import RoleSelectionBubble from '@/components/RoleSelectionBubble';
 import { UserPlus, Mail, KeyRound, Phone, Chrome, Eye, EyeOff } from 'lucide-react';
 import { auth, firestore, subscribeToNewsletter } from '@/lib/firebase';
 import { GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword } from 'firebase/auth';
-import { collection, doc, setDoc, getDoc, Timestamp, addDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, Timestamp, addDoc, runTransaction, query, orderBy, limit, getDocs } from 'firebase/firestore';
 
 export const dynamic = "force-dynamic";
 
@@ -72,17 +72,17 @@ export default function RegisterPage() {
       if (user) {
         let numericIdForUser = 1;
         try {
-          const { runTransaction } = await import('firebase/firestore');
-          numericIdForUser = await runTransaction(firestore, async (transaction) => {
-            const counterDocRef = doc(firestore, 'counters', 'users');
-            const counterDocSnap = await transaction.get(counterDocRef);
-            const newCount = (counterDocSnap.exists() ? counterDocSnap.data()?.count || 0 : 0) + 1;
-            transaction.set(counterDocRef, { count: newCount }, { merge: true });
-            return newCount;
-          });
+          // Query the latest numericId from users collection
+          const usersRef = collection(firestore, 'users');
+          const qLatest = query(usersRef, orderBy('numericId', 'desc'), limit(1));
+          const latestSnapshot = await getDocs(qLatest);
+          
+          if (!latestSnapshot.empty) {
+            const latestData = latestSnapshot.docs[0].data();
+            numericIdForUser = (latestData.numericId || 0) + 1;
+          }
         } catch (counterError) {
-          console.error("Error updating user counter:", counterError);
-          // Fallback to time-based if counter fails to ensure we have something
+          console.error("Error fetching latest numericId:", counterError);
           numericIdForUser = Math.floor(Date.now() / 1000);
         }
 
@@ -136,19 +136,19 @@ export default function RegisterPage() {
         const docSnap = await getDoc(userRef);
 
         if (!docSnap.exists()) {
-          // Get next numeric ID
+          // Get next numeric ID by querying the latest one
           let numericIdForUser = 1;
           try {
-            const { runTransaction } = await import('firebase/firestore');
-            numericIdForUser = await runTransaction(firestore, async (transaction) => {
-              const counterDocRef = doc(firestore, 'counters', 'users');
-              const counterDocSnap = await transaction.get(counterDocRef);
-              const newCount = (counterDocSnap.exists() ? counterDocSnap.data()?.count || 0 : 0) + 1;
-              transaction.set(counterDocRef, { count: newCount }, { merge: true });
-              return newCount;
-            });
+            const usersRef = collection(firestore, 'users');
+            const qLatest = query(usersRef, orderBy('numericId', 'desc'), limit(1));
+            const latestSnapshot = await getDocs(qLatest);
+            
+            if (!latestSnapshot.empty) {
+              const latestData = latestSnapshot.docs[0].data();
+              numericIdForUser = (latestData.numericId || 0) + 1;
+            }
           } catch (counterError) {
-            console.error("Error updating user counter during Google sign-up:", counterError);
+            console.error("Error fetching latest numericId during Google sign-up:", counterError);
             numericIdForUser = Math.floor(Date.now() / 1000);
           }
 
