@@ -331,13 +331,13 @@ export default function AdminPaymentsPage() {
 
   return (
     <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <h1 className="text-3xl font-bold flex items-center">
-          <DollarSign className="mr-3 h-8 w-8 text-primary"/>
+          <DollarSign className="mr-3 h-8 w-8 text-primary shrink-0"/>
           Управление на плащания
         </h1>
         
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <Button 
             variant="outline" 
             onClick={async () => {
@@ -357,6 +357,7 @@ export default function AdminPaymentsPage() {
               }
             }}
             disabled={isCleaning}
+            className="w-full sm:w-auto"
           >
             {isCleaning ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCcw className="h-4 w-4 mr-2" />}
             Обнови статуси
@@ -364,7 +365,7 @@ export default function AdminPaymentsPage() {
 
           <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
             <DialogTrigger asChild>
-              <Button>Добави ръчно плащане</Button>
+              <Button className="w-full sm:w-auto">Добави ръчно плащане</Button>
             </DialogTrigger>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>

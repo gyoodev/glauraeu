@@ -48,7 +48,7 @@ service cloud.firestore {
 
       // Admin capabilities for user documents.
 
-      allow get, list, delete: if isAdmin();
+      allow get, list, update, delete: if isAdmin();
 
     }
 

@@ -70,6 +70,8 @@ export const createBooking = async (bookingDetails: {
   clientPhoneNumber: string; 
   salonAddress?: string;
   salonPhoneNumber?: string;
+  staffId?: string;
+  staffName?: string;
 }) => {
   if (!firestoreInstance || !isFirebaseConfigured || typeof window === 'undefined') throw new Error("Firebase not initialized.");
   try {
@@ -96,6 +98,8 @@ export const createBooking = async (bookingDetails: {
       clientPhoneNumber: clientPhoneNumber,
       salonAddress: bookingDetails.salonAddress,
       salonPhoneNumber: bookingDetails.salonPhoneNumber,
+      staffId: bookingDetails.staffId,
+      staffName: bookingDetails.staffName,
       service: serviceToStore,
     };
 

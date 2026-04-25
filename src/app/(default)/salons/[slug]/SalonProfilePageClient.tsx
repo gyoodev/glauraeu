@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import type { Review, Salon, Service, UserProfile, WorkingHoursStructure, Booking, BadgeType } from '@/types';
+import type { Review, Salon, Service, UserProfile, WorkingHoursStructure, Booking, BadgeType, StaffMember } from '@/types';
 import dynamic from 'next/dynamic';
 import { getFirestore, collection, query, where, getDocs, limit, doc, getDoc, addDoc, updateDoc, Timestamp, orderBy, arrayUnion, arrayRemove, startAfter } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
@@ -82,6 +82,7 @@ const badgeInfo: Record<BadgeType, { icon: React.ElementType; label: string; cla
   elite_partner: { icon: Diamond, label: 'Елитен партньор', className: 'bg-primary/10 text-primary border-primary/50 shadow-[0_0_8px_hsl(var(--primary))]' },
   eco_friendly: { icon: Leaf, label: 'Еко Салон', className: 'bg-green-500/20 text-green-700 border-green-500/50' },
   trendsetter: { icon: Wand2, label: 'Моден лидер', className: 'bg-fuchsia-400/20 text-fuchsia-600 border-fuchsia-400/50' },
+  business_plus: { icon: Crown, label: 'Premium Salon', className: 'bg-gradient-to-r from-amber-200 to-yellow-400 text-yellow-900 border-yellow-500 shadow-md font-semibold' },
 };
 
 function getDynamicBadges(salon: Salon): BadgeType[] {
@@ -107,6 +108,11 @@ function getDynamicBadges(salon: Salon): BadgeType[] {
   const isPromoted = salon.promotion?.isActive && salon.promotion.expiresAt && isFuture(new Date(salon.promotion.expiresAt));
   if(isPromoted) {
       dynamicBadges.push('premium_partner');
+  }
+
+  if (salon.isBusinessPlus) {
+      // Business+ gets the Premium Salon badge
+      dynamicBadges.push('business_plus');
   }
 
   // Combine dynamic badges with manually assigned ones, ensuring no duplicates
@@ -182,6 +188,8 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
   const { toast } = useToast();
   const [userRole, setUserRole] = useState<string | null>(null);
   const [isSalonOwner, setIsSalonOwner] = useState(false);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [selectedStaff, setSelectedStaff] = useState<StaffMember | undefined>(undefined);
   const [selectedBookingDate, setSelectedBookingDate] = useState<Date | undefined>(undefined);
   const [selectedBookingTime, setSelectedBookingTime] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false); // Changed initial to false as data comes from props
@@ -305,11 +313,27 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
       }
     };
 
+    const fetchStaff = async () => {
+      if (!salon?.id) return;
+      try {
+        const staffCollectionRef = collection(firestore, `salons/${salon.id}/staff`);
+        const staffSnapshot = await getDocs(staffCollectionRef);
+        const staffMembers = staffSnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        })) as StaffMember[];
+        setStaff(staffMembers);
+      } catch (error) {
+        console.error("Error fetching staff:", error);
+      }
+    };
+
     if(salon?.id) {
        fetchSalonReviews(salon.id);
        fetchUserRoleAndCheckOwnership();
+       fetchStaff();
     }
-  }, [salon, fetchSalonReviews]);
+  }, [salon, fetchSalonReviews, firestore]);
 
   const fetchUserReviews = useCallback(async () => {
     if (!auth.currentUser || !salon?.id) {
@@ -371,6 +395,8 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
             clientPhoneNumber: clientProfile?.phoneNumber || '',
             salonAddress: salon.address,
             salonPhoneNumber: salon.phoneNumber,
+            staffId: selectedStaff?.id,
+            staffName: selectedStaff?.name,
         });
         
         await fetchAvailabilityForDate(selectedBookingDate, salon.id);
@@ -378,7 +404,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
 
         toast({
             title: "Резервацията е успешна!",
-            description: `Вашият час за ${selectedService.name} в ${salon.name} е потвърден.`,
+            description: `Вашият час за ${selectedService.name} в ${salon.name}${selectedStaff ? ` при ${selectedStaff.name}` : ''} е потвърден.`,
         });
         setIsBookingDialogOpen(false); // Close dialog on success
     } catch (error: any) {
@@ -455,6 +481,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
           <div className="space-y-6"><Skeleton className="h-10 w-full" /><Skeleton className="h-64 w-full" /></div>
         </div>
       </div>
+    </div>
     );
   }
 
@@ -473,15 +500,20 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
   const todayKey = daysOrder[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
   const hasServices = salon.services && salon.services.length > 0;
   
+  const showStaffStep = staff.length > 0;
   const bookingStepsConfig = [
     { number: 1, title: 'Услуга' },
-    { number: 2, title: 'Дата' },
-    { number: 3, title: 'Час' },
-    { number: 4, title: 'Потвърждение' },
+    ...(showStaffStep ? [{ number: 2, title: 'Персонал' }] : []),
+    { number: showStaffStep ? 3 : 2, title: 'Дата' },
+    { number: showStaffStep ? 4 : 3, title: 'Час' },
+    { number: showStaffStep ? 5 : 4, title: 'Потвърждение' },
   ];
+
+  const totalSteps = bookingStepsConfig.length;
 
   const resetBookingFlow = () => {
     setSelectedService(undefined);
+    setSelectedStaff(undefined);
     setSelectedBookingDate(undefined);
     setSelectedBookingTime(undefined);
     setBookingStep(1);
@@ -498,6 +530,15 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
   ].filter(Boolean).join(', ');
 
   const allBadges = getDynamicBadges(salon);
+
+  const calculateDeposit = () => {
+    if (!salon?.depositSettings?.isEnabled || !selectedService) return 0;
+    const { type, amount } = salon.depositSettings;
+    if (type === 'fixed') return amount;
+    return (selectedService.price * amount) / 100;
+  };
+
+  const depositAmount = calculateDeposit();
 
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
     [salon.street, salon.streetNumber, salon.neighborhood, salon.city].filter(Boolean).join(', ')
@@ -517,8 +558,21 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
   }
 
   return (
-  <>
+  <div className="bg-background min-h-screen">
     {generateSalonJsonLd(salon)}
+
+    {/* LAST MINUTE BANNER */}
+    {salon.lastMinuteOffer?.isActive && new Date(salon.lastMinuteOffer.expiresAt) > new Date() && (
+      <div className="bg-orange-500 text-white py-3 px-4 shadow-md sticky top-0 z-50 overflow-hidden">
+        <div className="container mx-auto flex items-center justify-center gap-3 font-bold text-center">
+          <Zap className="h-5 w-5 animate-bounce hidden sm:block" />
+          <span className="text-sm sm:text-base">
+            🔥 LAST MINUTE: {salon.lastMinuteOffer.description || `${salon.lastMinuteOffer.discountPercentage}% отстъпка!`}
+          </span>
+          <Zap className="h-5 w-5 animate-bounce hidden sm:block" />
+        </div>
+      </div>
+    )}
     <div className="relative w-full h-[400px] overflow-hidden mb-8">
       <Image 
         src={displayImage}
@@ -633,6 +687,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
 
                           {/* Step Content */}
                           <div className="py-4 min-h-[300px]">
+                              {/* STEP 1: SERVICE */}
                               {bookingStep === 1 && (
                                   <div className="space-y-2">
                                       <Label className="text-base font-semibold">Стъпка 1: Изберете услуга</Label>
@@ -653,8 +708,42 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                                       </RadioGroup>
                                   </div>
                               )}
-                              {bookingStep === 2 && (
-                                  <div className="flex justify-center">
+
+                              {/* STEP 2: STAFF (Optional) */}
+                              {showStaffStep && bookingStep === 2 && (
+                                  <div className="space-y-2">
+                                      <Label className="text-base font-semibold">Стъпка 2: Изберете служител</Label>
+                                      <RadioGroup value={selectedStaff?.id} onValueChange={(staffId) => setSelectedStaff(staff.find(s => s.id === staffId))}>
+                                          <ScrollArea className="h-64 pr-4">
+                                              <div className="space-y-2">
+                                              {staff.map(member => (
+                                                  <Label key={member.id} htmlFor={member.id} className="flex items-center p-3 border rounded-md hover:bg-muted cursor-pointer has-[:checked]:bg-primary/10 has-[:checked]:border-primary">
+                                                      <RadioGroupItem value={member.id} id={member.id} className="mr-3"/>
+                                                      <div className="flex items-center gap-3">
+                                                          {member.photoUrl ? (
+                                                              <img src={member.photoUrl} alt={member.name} className="h-10 w-10 rounded-full object-cover" />
+                                                          ) : (
+                                                              <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                                                                  <UserCircle2 className="h-6 w-6 text-muted-foreground" />
+                                                              </div>
+                                                          )}
+                                                          <div>
+                                                              <p className="font-semibold">{member.name}</p>
+                                                              <p className="text-sm text-muted-foreground">{member.title}</p>
+                                                          </div>
+                                                      </div>
+                                                  </Label>
+                                              ))}
+                                              </div>
+                                          </ScrollArea>
+                                      </RadioGroup>
+                                  </div>
+                              )}
+
+                              {/* STEP: DATE */}
+                              {bookingStep === (showStaffStep ? 3 : 2) && (
+                                  <div className="flex flex-col items-center">
+                                      <Label className="text-base font-semibold mb-2 w-full text-left">Стъпка {showStaffStep ? 3 : 2}: Изберете дата</Label>
                                       <Calendar
                                           mode="single"
                                           selected={selectedBookingDate}
@@ -665,39 +754,113 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                                       />
                                   </div>
                               )}
-                              {bookingStep === 3 && (
+
+                              {/* STEP: TIME */}
+                              {bookingStep === (showStaffStep ? 4 : 3) && (
                                    <div className="space-y-2">
-                                      <Label className="text-base font-semibold">Стъпка 3: Изберете час за {selectedBookingDate ? format(selectedBookingDate, 'PPP', { locale: bg }) : ''}</Label>
-                                       <ScrollArea className="h-64 pr-4">
-                                          {(dynamicAvailability[selectedBookingDate ? format(selectedBookingDate, 'yyyy-MM-dd') : ''] || []).length > 0 ? (
+                                      <Label className="text-base font-semibold">Стъпка {showStaffStep ? 4 : 3}: Изберете час{selectedBookingDate ? ` за ${format(selectedBookingDate, 'd MMMM', { locale: bg })}` : ''}</Label>
+                                      <ScrollArea className="h-64 pr-4">
+                                          {selectedBookingDate ? (
                                               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                                                  {(dynamicAvailability[selectedBookingDate ? format(selectedBookingDate, 'yyyy-MM-dd') : ''] || []).map(time => (
-                                                      <Button key={time} variant={selectedBookingTime === time ? "default" : "outline"} onClick={() => setSelectedBookingTime(time)}>
-                                                          {time}
-                                                      </Button>
-                                                  ))}
+                                                  {(dynamicAvailability[format(selectedBookingDate, 'yyyy-MM-dd')] || []).length > 0 ? (
+                                                      dynamicAvailability[format(selectedBookingDate, 'yyyy-MM-dd')].map((timeSlot) => (
+                                                          <Button
+                                                              key={timeSlot}
+                                                              variant={selectedBookingTime === timeSlot ? "default" : "outline"}
+                                                              className="w-full"
+                                                              onClick={() => setSelectedBookingTime(timeSlot)}
+                                                          >
+                                                              {timeSlot}
+                                                          </Button>
+                                                      ))
+                                                  ) : (
+                                                      <div className="col-span-full py-10 text-center text-muted-foreground">
+                                                          Няма свободни часове за тази дата.
+                                                      </div>
+                                                  )}
                                               </div>
                                           ) : (
-                                              <p className="text-sm text-muted-foreground text-center pt-8">Няма свободни часове за тази дата. Моля, изберете друга.</p>
+                                              <div className="py-10 text-center text-muted-foreground">
+                                                  Моля, първо изберете дата.
+                                              </div>
                                           )}
                                       </ScrollArea>
-                                   </div>
+                                  </div>
                               )}
-                              {bookingStep === 4 && (
-                                  <div className="p-4 bg-muted rounded-md space-y-2">
-                                      <h4 className="font-semibold text-lg">Потвърждение на резервацията</h4>
-                                      <p className="text-sm"><strong>Услуга:</strong> {selectedService?.name}</p>
-                                      <p className="text-sm"><strong>Цена:</strong> {formatPrice(selectedService?.price || 0)}</p>
-                                      <p className="text-sm"><strong>Дата:</strong> {selectedBookingDate ? format(selectedBookingDate, "PPP", { locale: bg }) : ''}</p>
-                                      <p className="text-sm"><strong>Час:</strong> {selectedBookingTime}</p>
+
+                              {/* STEP: CONFIRMATION */}
+                              {bookingStep === totalSteps && (
+                                  <div className="space-y-6">
+                                      <div className="p-4 bg-muted rounded-lg space-y-3 border">
+                                          <h4 className="font-semibold text-lg border-b pb-2">Потвърждение на резервацията</h4>
+                                          <div className="flex justify-between items-start">
+                                              <div>
+                                                  <p className="text-sm text-muted-foreground">Услуга</p>
+                                                  <p className="font-semibold">{selectedService?.name}</p>
+                                              </div>
+                                              <div className="text-right">
+                                                  <p className="text-sm text-muted-foreground">Цена</p>
+                                                  <p className="font-semibold">{selectedService ? formatPrice(selectedService.price) : '-'}</p>
+                                              </div>
+                                          </div>
+                                          {selectedStaff && (
+                                              <div className="pt-2 border-t">
+                                                  <p className="text-sm text-muted-foreground">Служител</p>
+                                                  <p className="font-semibold">{selectedStaff.name}</p>
+                                              </div>
+                                          )}
+                                          <div className="flex justify-between items-start pt-2 border-t">
+                                              <div>
+                                                  <p className="text-sm text-muted-foreground">Дата</p>
+                                                  <p className="font-semibold">{selectedBookingDate ? format(selectedBookingDate, 'd MMMM yyyy', { locale: bg }) : '-'}</p>
+                                              </div>
+                                              <div className="text-right">
+                                                  <p className="text-sm text-muted-foreground">Час</p>
+                                                  <p className="font-semibold text-primary text-lg">{selectedBookingTime || '-'}</p>
+                                              </div>
+                                          </div>
+                                          </div>
+                                          
+                                          {depositAmount > 0 && (
+                                              <div className="pt-2 border-t border-blue-200 bg-blue-50/50 p-2 rounded mt-2">
+                                                  <div className="flex justify-between items-center text-blue-900">
+                                                      <span className="text-sm flex items-center gap-1 font-semibold">
+                                                          <ShieldCheck className="h-4 w-4" /> Изискуемо капаро:
+                                                      </span>
+                                                      <span className="font-bold">{formatPrice(depositAmount)}</span>
+                                                  </div>
+                                                  <p className="text-[10px] text-blue-700 mt-1">Остатъкът от {formatPrice(selectedService!.price - depositAmount)} се заплаща на място.</p>
+                                              </div>
+                                          )}
+                                      </div>
+                                      
+                                      <div className="space-y-4">
+                                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                              <Info className="h-4 w-4" />
+                                              <p>Моля, потвърдете Вашата резервация. Можете да я анулирате по-късно от Вашия профил.</p>
+                                          </div>
+                                      </div>
                                   </div>
                               )}
                           </div>
 
                           <DialogFooter className="pt-4 border-t gap-2 sm:gap-0">
                               {bookingStep > 1 && <Button variant="outline" onClick={() => setBookingStep(prev => prev - 1)}>Назад</Button>}
-                              {bookingStep < 4 && <Button onClick={() => setBookingStep(prev => prev + 1)} disabled={(bookingStep === 1 && !selectedService) || (bookingStep === 2 && !selectedBookingDate) || (bookingStep === 3 && !selectedBookingTime)} className="sm:ml-auto">Напред</Button>}
-                              {bookingStep === 4 && <Button onClick={handleConfirmBooking} disabled={isBooking} className="sm:ml-auto">{isBooking ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}{isBooking ? "Резервиране..." : "Резервирай"}</Button>}
+                              {bookingStep < totalSteps && (
+                                <Button 
+                                  onClick={() => setBookingStep(prev => prev + 1)} 
+                                  disabled={
+                                    (bookingStep === 1 && !selectedService) || 
+                                    (showStaffStep && bookingStep === 2 && !selectedStaff) ||
+                                    (bookingStep === (showStaffStep ? 3 : 2) && !selectedBookingDate) || 
+                                    (bookingStep === (showStaffStep ? 4 : 3) && !selectedBookingTime)
+                                  } 
+                                  className="sm:ml-auto"
+                                >
+                                  Напред
+                                </Button>
+                              )}
+                              {bookingStep === totalSteps && <Button onClick={handleConfirmBooking} disabled={isBooking} className="sm:ml-auto">{isBooking ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}{isBooking ? "Резервиране..." : "Резервирай"}</Button>}
                           </DialogFooter>
                       </DialogContent>
                   </Dialog>
@@ -801,6 +964,6 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
             </div>
           </div>
         </div>
- </>
+  </div>
   );
 }

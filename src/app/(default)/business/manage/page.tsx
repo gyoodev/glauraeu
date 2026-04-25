@@ -291,6 +291,70 @@ export default function BusinessManagePage() {
                             <CalendarDays className="mr-2 h-4 w-4" /> Наличност
                           </Link>
                         </Button>
+                        
+                        {/* STAFF BUTTON */}
+                        {isBusinessPlusUser ? (
+                          <Button variant="outline" size="sm" asChild className="border-blue-500 text-blue-600 hover:bg-blue-500/10 hover:text-blue-700 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-400/10 dark:hover:text-blue-300">
+                            <Link href={`/business/manage/${business.id}/staff`}>
+                              <Users className="mr-2 h-4 w-4" /> Персонал
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button variant="outline" size="sm" className="opacity-70">
+                                <Users className="mr-2 h-4 w-4" /> Персонал <Zap className="ml-1 h-3 w-3 text-amber-500" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Управление на Персонал</DialogTitle>
+                              </DialogHeader>
+                              <div className="text-center py-6">
+                                <Zap className="mx-auto h-12 w-12 text-amber-500 mb-4" />
+                                <h3 className="text-xl font-semibold mb-2">Надградете до Бизнес+</h3>
+                                <p className="text-muted-foreground mb-4">
+                                  Добавете неограничен брой служители със собствени графици и услуги. Клиентите ви ще могат да избират при кого да си запазят час!
+                                </p>
+                                <Button asChild>
+                                  <Link href="/business/plus">Разгледай Бизнес+</Link>
+                                </Button>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                        )}
+
+                        {/* CRM BUTTON */}
+                        {isBusinessPlusUser ? (
+                          <Button variant="outline" size="sm" asChild className="border-teal-500 text-teal-600 hover:bg-teal-500/10 hover:text-teal-700 dark:border-teal-400 dark:text-teal-400 dark:hover:bg-teal-400/10 dark:hover:text-teal-300">
+                            <Link href={`/business/manage/${business.id}/clients`}>
+                              <Activity className="mr-2 h-4 w-4" /> Клиенти (CRM)
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button variant="outline" size="sm" className="opacity-70">
+                                <Activity className="mr-2 h-4 w-4" /> Клиенти <Zap className="ml-1 h-3 w-3 text-amber-500" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>CRM и Картон на клиента</DialogTitle>
+                              </DialogHeader>
+                              <div className="text-center py-6">
+                                <Zap className="mx-auto h-12 w-12 text-amber-500 mb-4" />
+                                <h3 className="text-xl font-semibold mb-2">Надградете до Бизнес+</h3>
+                                <p className="text-muted-foreground mb-4">
+                                  Достъп до пълна история на резервациите на всеки клиент, както и възможност за водене на персонални бележки (напр. "предпочита кафе").
+                                </p>
+                                <Button asChild>
+                                  <Link href="/business/plus">Разгледай Бизнес+</Link>
+                                </Button>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                        )}
                         <Button variant="secondary" size="sm" asChild>
                           <Link href={`/business/salon-bookings/${business.id}`}>
                             <CalendarCheck className="mr-2 h-4 w-4" /> Резервации
@@ -301,6 +365,38 @@ export default function BusinessManagePage() {
                             <MessageSquareText className="mr-2 h-4 w-4" /> Отзиви
                           </Link>
                         </Button>
+
+                        {/* OFFERS & DEPOSITS BUTTON */}
+                        {isBusinessPlusUser ? (
+                          <Button variant="outline" size="sm" asChild className="border-orange-500 text-orange-600 hover:bg-orange-500/10 hover:text-orange-700 dark:border-orange-400 dark:text-orange-400 dark:hover:bg-orange-400/10 dark:hover:text-orange-300">
+                            <Link href={`/business/manage/${business.id}/offers`}>
+                              <BadgePercent className="mr-2 h-4 w-4" /> Оферти & Капаро
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button variant="outline" size="sm" className="opacity-70">
+                                <BadgePercent className="mr-2 h-4 w-4" /> Оферти <Zap className="ml-1 h-3 w-3 text-amber-500" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Специални Оферти и Капаро</DialogTitle>
+                              </DialogHeader>
+                              <div className="text-center py-6">
+                                <Zap className="mx-auto h-12 w-12 text-amber-500 mb-4" />
+                                <h3 className="text-xl font-semibold mb-2">Надградете до Бизнес+</h3>
+                                <p className="text-muted-foreground mb-4">
+                                  Създавайте "Last Minute" отстъпки за запълване на графика и изисквайте капаро от клиентите, за да намалите неявяванията!
+                                </p>
+                                <Button asChild>
+                                  <Link href="/business/plus">Разгледай Бизнес+</Link>
+                                </Button>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                        )}
                         <Button variant="outline" size="sm" asChild className="border-primary text-primary hover:bg-primary/10 hover:text-primary">
                           <Link href={`/business/promote/${business.id}`}>
                             <Gift className="mr-2 h-4 w-4" /> Промотирай

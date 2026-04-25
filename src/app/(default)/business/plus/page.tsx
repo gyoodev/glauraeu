@@ -5,7 +5,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, BarChart2, Star, Zap, ShoppingBag, Loader2, Settings, CalendarClock, AlertTriangle, Info, Ticket } from 'lucide-react';
+import { CheckCircle, BarChart2, Star, Zap, ShoppingBag, Loader2, Settings, CalendarClock, AlertTriangle, Info, Ticket, Users, BookOpen, BellRing, ShieldCheck, CreditCard, ArrowUpCircle, Megaphone, ImagePlus } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -26,11 +26,15 @@ const PAYPAL_CURRENCY = "EUR";
 
 const features = [
   { text: 'Разширена статистика и анализи', icon: <BarChart2 className="h-5 w-5 text-primary" /> },
-  { text: 'Инструменти за маркетинг и промо кодове', icon: <ShoppingBag className="h-5 w-5 text-primary" /> },
-  { text: 'Инструменти за лоялност на клиенти', icon: <Star className="h-5 w-5 text-primary" /> },
-  { text: 'Приоритетна поддръжка', icon: <CheckCircle className="h-5 w-5 text-primary" /> },
-  { text: 'Специална "Бизнес+" значка за профила', icon: <Zap className="h-5 w-5 text-primary" /> },
-  { text: 'Възможност за качване на повече снимки и видео', icon: <CheckCircle className="h-5 w-5 text-primary" /> },
+  { text: 'Управление на персонал (индивидуални графици)', icon: <Users className="h-5 w-5 text-primary" /> },
+  { text: 'CRM: Досиета и бележки за клиентите', icon: <BookOpen className="h-5 w-5 text-primary" /> },
+  { text: 'Автоматични напомняния (СМС/Имейл)', icon: <BellRing className="h-5 w-5 text-primary" /> },
+  { text: 'Last Minute Оферти и промо кодове', icon: <Megaphone className="h-5 w-5 text-primary" /> },
+  { text: 'Профил без реклами на конкуренти', icon: <ShieldCheck className="h-5 w-5 text-primary" /> },
+  { text: 'Изискване на капаро при резервация', icon: <CreditCard className="h-5 w-5 text-primary" /> },
+  { text: 'Приоритетно позициониране при търсене', icon: <ArrowUpCircle className="h-5 w-5 text-primary" /> },
+  { text: 'Галерия до 10 снимки и вграждане на 3 видеа', icon: <ImagePlus className="h-5 w-5 text-primary" /> },
+  { text: 'Специална "Бизнес+" значка', icon: <Zap className="h-5 w-5 text-primary" /> },
 ];
 
 interface PaymentDetails {

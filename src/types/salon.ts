@@ -2,6 +2,29 @@
 import type { Service } from './service';
 import type { Promotion } from './promotion'; 
 
+export interface StaffMember {
+  id: string;
+  name: string;
+  title: string; // e.g., "Фризьор", "Бръснар"
+  photoUrl?: string;
+  services: string[]; // array of service IDs they perform
+  workingHours?: WorkingHoursStructure; // their individual schedule
+}
+
+export interface LastMinuteOffer {
+  id: string;
+  discountPercentage: number;
+  description: string;
+  expiresAt: string; // ISO string
+  isActive: boolean;
+}
+
+export interface DepositSettings {
+  isEnabled: boolean;
+  type: 'percentage' | 'fixed';
+  amount: number;
+}
+
 export interface DayWorkingHours {
   open: string;
   close: string;
@@ -31,7 +54,8 @@ export type BadgeType =
   // Special Badges
   | 'elite_partner'
   | 'eco_friendly'
-  | 'trendsetter';
+  | 'trendsetter'
+  | 'business_plus';
 
 export interface Salon {
   id: string;
@@ -58,6 +82,7 @@ export interface Salon {
   createdAt?: string; 
   lastUpdatedAt?: string;
   priceRange?: 'cheap' | 'moderate' | 'expensive' | '';
+  isBusinessPlus?: boolean;
   availability?: Record<string, string[]>; 
   workingHours?: WorkingHoursStructure;
   atmosphereForAi?: string;
@@ -70,4 +95,6 @@ export interface Salon {
   monthlyViews?: Record<string, number>;
   totalViews?: number;
   promotion?: Promotion; // Re-added promotion field
+  lastMinuteOffer?: LastMinuteOffer;
+  depositSettings?: DepositSettings;
 }

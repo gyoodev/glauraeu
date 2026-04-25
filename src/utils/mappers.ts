@@ -156,8 +156,11 @@ export function mapSalon(raw: any, id?: string): Salon {
     status: raw.status || 'approved',
     workingMethod: raw.workingMethod || 'walk_in',
     isVerified: raw.isVerified ?? false,
+    isBusinessPlus: raw.isBusinessPlus ?? false,
     badges: raw.badges || [],
     monthlyViews: raw.monthlyViews || {},
+    lastMinuteOffer: raw.lastMinuteOffer || undefined,
+    depositSettings: raw.depositSettings || undefined,
   };
 }
 

@@ -41,6 +41,7 @@ const badgeInfo: Record<BadgeType, { icon: React.ElementType; label: string; cla
   elite_partner: { icon: Diamond, label: 'Елитен партньор', className: 'bg-primary/10 text-primary border-primary/50 shadow-[0_0_8px_hsl(var(--primary))]' },
   eco_friendly: { icon: Leaf, label: 'Еко Салон', className: 'bg-green-500/20 text-green-700 border-green-500/50' },
   trendsetter: { icon: Wand2, label: 'Моден лидер', className: 'bg-fuchsia-400/20 text-fuchsia-600 border-fuchsia-400/50' },
+  business_plus: { icon: Crown, label: 'Premium Salon', className: 'bg-gradient-to-r from-amber-200 to-yellow-400 text-yellow-900 border-yellow-500 shadow-md font-semibold' },
 };
 
 function getDynamicBadges(salon: Salon): BadgeType[] {
@@ -66,6 +67,11 @@ function getDynamicBadges(salon: Salon): BadgeType[] {
   const isPromoted = salon.promotion?.isActive && salon.promotion.expiresAt && isFuture(new Date(salon.promotion.expiresAt));
   if(isPromoted) {
       dynamicBadges.push('premium_partner');
+  }
+
+  if (salon.isBusinessPlus) {
+      // Business+ gets the Premium Salon badge
+      dynamicBadges.push('business_plus');
   }
 
   // Combine dynamic badges with manually assigned ones, ensuring no duplicates

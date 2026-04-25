@@ -118,28 +118,39 @@ export function SalonDirectory({
     }
 
     // Apply sorting
-    switch (sortOrder) {
-      case 'rating_desc':
-        tempSalons.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-        break;
-      case 'rating_asc':
-        tempSalons.sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0));
-        break;
-      case 'name_asc':
-        tempSalons.sort((a, b) => a.name.localeCompare(b.name, 'bg'));
-        break;
-      case 'name_desc':
-        tempSalons.sort((a, b) => b.name.localeCompare(a.name, 'bg'));
-        break;
-      case 'createdAt_desc':
-      default:
-         tempSalons.sort((a, b) => {
-            const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-            const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-            return dateB - dateA;
-        });
-        break;
-    }
+    tempSalons.sort((a, b) => {
+      // 1. Top Promotions
+      const aIsPromoted = a.promotion?.isActive && a.promotion.expiresAt && new Date(a.promotion.expiresAt) > new Date() ? 1 : 0;
+      const bIsPromoted = b.promotion?.isActive && b.promotion.expiresAt && new Date(b.promotion.expiresAt) > new Date() ? 1 : 0;
+      if (aIsPromoted !== bIsPromoted) {
+        return bIsPromoted - aIsPromoted;
+      }
+
+      // 2. Business+ Salons
+      const aIsPlus = a.isBusinessPlus ? 1 : 0;
+      const bIsPlus = b.isBusinessPlus ? 1 : 0;
+      if (aIsPlus !== bIsPlus) {
+        return bIsPlus - aIsPlus;
+      }
+
+      // 3. User Selected Sort
+      switch (sortOrder) {
+        case 'rating_desc':
+          return (b.rating ?? 0) - (a.rating ?? 0);
+        case 'rating_asc':
+          return (a.rating ?? 0) - (b.rating ?? 0);
+        case 'name_asc':
+          return a.name.localeCompare(b.name, 'bg');
+        case 'name_desc':
+          return b.name.localeCompare(a.name, 'bg');
+        case 'createdAt_desc':
+        default: {
+          const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return dateB - dateA;
+        }
+      }
+    });
     
     setFilteredSalons(tempSalons);
   }, [initialSalons, searchTerm, filters, sortOrder]);
@@ -254,14 +265,14 @@ export function SalonDirectory({
                   </div>
                 </div>
               )}
-              {initialSalons.length > 0 ? (
+              {filteredSalons.length > 0 ? (
                 <div>
                   <h2 className="text-2xl font-bold flex items-center mb-4">
                     <Home className="mr-3 h-6 w-6 text-primary" />
                     Всички салони
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {initialSalons.map((salon) => (
+                    {filteredSalons.map((salon) => (
                       <SalonCard key={salon.id} salon={salon} />
                     ))}
                   </div>

@@ -20,5 +20,8 @@ export interface Booking {
   salonAddress?: string;
   salonPhoneNumber?: string;
   salonOwnerId?: string;
+  staffId?: string;
+  staffName?: string;
+  reminderSent?: boolean;
   service?: Service; // Made optional as it might not always be populated from booking doc
 }
