@@ -121,6 +121,7 @@ export async function POST(req: NextRequest) {
                 await userRef.update({
                     role: 'business+',
                     businessPlusExpiresAt: expiryDate.toISOString(),
+                    businessplus: true
                 });
 
                 await adminDb.collection('subscriptions').doc(subscription.id).set({
@@ -176,7 +177,8 @@ export async function POST(req: NextRequest) {
                     const userRef = adminDb.collection('users').doc(userId);
                     await userRef.update({
                         role: 'business',
-                        businessPlusExpiresAt: null
+                        businessPlusExpiresAt: null,
+                        businessplus: false
                     });
                 }
             }

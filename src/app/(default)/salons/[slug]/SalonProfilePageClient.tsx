@@ -818,7 +818,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                                                   <p className="font-semibold text-primary text-lg">{selectedBookingTime || '-'}</p>
                                               </div>
                                           </div>
-                                          </div>
+
                                           
                                           {depositAmount > 0 && (
                                               <div className="pt-2 border-t border-blue-200 bg-blue-50/50 p-2 rounded mt-2">

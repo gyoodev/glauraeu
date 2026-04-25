@@ -257,6 +257,7 @@ export default function AdminIndexPage() {
     switch (role) {
       case 'admin': return 'Администратор';
       case 'business': return 'Бизнес';
+      case 'business+': return 'Бизнес+';
       case 'customer': return 'Клиент';
       default: return 'Неопределена';
     }

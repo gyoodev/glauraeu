@@ -360,6 +360,7 @@ export async function POST(req: NextRequest) {
         businessPlusExpiresAt: expiryDate.toISOString(),
         businessPlusActivatedAt: now.toISOString(),
         businessPlusPackageId: chosenPackage.id,
+        businessplus: true,
       };
 
       const paymentRecord = {

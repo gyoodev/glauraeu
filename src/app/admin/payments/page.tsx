@@ -209,7 +209,8 @@ export default function AdminPaymentsPage() {
         // 1. Update User Role
         await updateDoc(userRef, {
           role: 'business+',
-          businessPlusExpiresAt: expiryDate.toISOString()
+          businessPlusExpiresAt: expiryDate.toISOString(),
+          businessplus: true
         });
 
         // 2. Create Payment Record

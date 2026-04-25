@@ -41,10 +41,12 @@ function getRoleDisplayName(role?: string) {
       return 'Администратор';
     case 'business':
       return 'Бизнес';
+    case 'business+':
+      return 'Бизнес+';
     case 'customer':
       return 'Клиент';
     default:
-      return 'Потребител';
+      return role === 'business+' ? 'Бизнес+' : 'Потребител';
   }
 }
 
@@ -370,7 +372,7 @@ export default function AccountPage() {
                 </Badge>
               )}
             </div>
-            {userProfile.role === 'business' && (
+            {(userProfile.role === 'business' || userProfile.role === 'business+') && (
                 <div className="sm:ml-auto pt-4 sm:pt-0">
                     <Button asChild>
                         <Link href="/business/manage">

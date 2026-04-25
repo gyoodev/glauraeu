@@ -158,6 +158,7 @@ export async function POST(req: NextRequest) {
             await userRef.update({
                 role: "business+",
                 businessPlusExpiresAt: expiryDate.toISOString(),
+                businessplus: true,
             });
 
             await dbTransactionRef.set({

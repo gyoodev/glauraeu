@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       for (const userDoc of activeBusinessPlus.docs) {
         const data = userDoc.data();
         if (data.businessPlusExpiresAt && data.businessPlusExpiresAt < now) {
-          await userDoc.ref.update({ role: 'business' });
+          await userDoc.ref.update({ role: 'business', businessplus: false });
           usersCleaned++;
         }
       }
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
       for (const userDoc of snapshot.docs) {
         const data = userDoc.data();
         if (data.businessPlusExpiresAt && data.businessPlusExpiresAt < now) {
-          await updateDoc(doc(fallbackDb, 'users', userDoc.id), { role: 'business' });
+          await updateDoc(doc(fallbackDb, 'users', userDoc.id), { role: 'business', businessplus: false });
           usersCleaned++;
         }
       }

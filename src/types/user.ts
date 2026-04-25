@@ -21,4 +21,5 @@ export interface UserProfile {
   dailyCheckIns?: string[]; // Array of 'YYYY-MM-DD' date strings
   stripeCustomerId?: string; // To manage Stripe subscriptions
   businessPlusExpiresAt?: string; // ISO string date
+  businessplus?: boolean; // New field for Business+ status
 }
