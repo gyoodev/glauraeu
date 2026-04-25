@@ -69,17 +69,23 @@ export default function RegisterPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
-      let numericIdForUser: number | undefined = undefined;
-      try {
-        const counterDocRef = doc(firestore, 'counters', 'users');
-        const counterDocSnap = await getDoc(counterDocRef);
-        numericIdForUser = (counterDocSnap.exists() ? counterDocSnap.data()?.count || 0 : 0) + 1;
-        await setDoc(counterDocRef, { count: numericIdForUser }, { merge: true });
-      } catch (counterError) {
-         console.error("Error updating user counter:", counterError);
-      }
-
       if (user) {
+        let numericIdForUser = 1;
+        try {
+          const { runTransaction } = await import('firebase/firestore');
+          numericIdForUser = await runTransaction(firestore, async (transaction) => {
+            const counterDocRef = doc(firestore, 'counters', 'users');
+            const counterDocSnap = await transaction.get(counterDocRef);
+            const newCount = (counterDocSnap.exists() ? counterDocSnap.data()?.count || 0 : 0) + 1;
+            transaction.set(counterDocRef, { count: newCount }, { merge: true });
+            return newCount;
+          });
+        } catch (counterError) {
+          console.error("Error updating user counter:", counterError);
+          // Fallback to time-based if counter fails to ensure we have something
+          numericIdForUser = Math.floor(Date.now() / 1000);
+        }
+
         const userRef = doc(firestore, 'users', user.uid);
         await setDoc(userRef, {
           userId: user.uid,
@@ -130,11 +136,28 @@ export default function RegisterPage() {
         const docSnap = await getDoc(userRef);
 
         if (!docSnap.exists()) {
+          // Get next numeric ID
+          let numericIdForUser = 1;
+          try {
+            const { runTransaction } = await import('firebase/firestore');
+            numericIdForUser = await runTransaction(firestore, async (transaction) => {
+              const counterDocRef = doc(firestore, 'counters', 'users');
+              const counterDocSnap = await transaction.get(counterDocRef);
+              const newCount = (counterDocSnap.exists() ? counterDocSnap.data()?.count || 0 : 0) + 1;
+              transaction.set(counterDocRef, { count: newCount }, { merge: true });
+              return newCount;
+            });
+          } catch (counterError) {
+            console.error("Error updating user counter during Google sign-up:", counterError);
+            numericIdForUser = Math.floor(Date.now() / 1000);
+          }
+
           await setDoc(userRef, {
             userId: user.uid,
             email: user.email,
             displayName: user.displayName,
             name: user.displayName,
+            numericId: numericIdForUser,
             phoneNumber: user.phoneNumber || '+359',
             createdAt: Timestamp.fromDate(new Date()),
             role: 'customer',

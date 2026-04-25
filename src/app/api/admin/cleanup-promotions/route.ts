@@ -27,16 +27,28 @@ export async function POST(req: NextRequest) {
   const now = new Date().toISOString();
   let salonsCleaned = 0;
   let usersCleaned = 0;
-  let errors = [];
+  let adminDbFailed = false;
+
+  console.log('Starting promotion cleanup at:', now);
 
   try {
     // 1. Cleanup Salon Promotions
+    let salonsSnapshot: any = null;
+    
     if (adminDb) {
-      const activePromotions = await adminDb.collection('salons')
-        .where('promotion.isActive', '==', true)
-        .get();
-      
-      for (const salonDoc of activePromotions.docs) {
+      try {
+        salonsSnapshot = await adminDb.collection('salons')
+          .where('promotion.isActive', '==', true)
+          .get();
+        console.log('Admin SDK: Found salons to check:', salonsSnapshot.size);
+      } catch (e) {
+        console.error('Admin SDK salons query failed, will try fallback:', e);
+        adminDbFailed = true;
+      }
+    }
+
+    if (salonsSnapshot) {
+      for (const salonDoc of salonsSnapshot.docs) {
         const data = salonDoc.data();
         if (data.promotion?.expiresAt && data.promotion.expiresAt < now) {
           await salonDoc.ref.update({ 'promotion.isActive': false });
@@ -44,8 +56,10 @@ export async function POST(req: NextRequest) {
         }
       }
     } else if (fallbackDb) {
+      console.log('Using Fallback SDK for salons cleanup');
       const q = query(collection(fallbackDb, 'salons'), where('promotion.isActive', '==', true));
       const snapshot = await getDocs(q);
+      console.log('Fallback SDK: Found salons to check:', snapshot.size);
       for (const salonDoc of snapshot.docs) {
         const data = salonDoc.data();
         if (data.promotion?.expiresAt && data.promotion.expiresAt < now) {
@@ -56,12 +70,20 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Cleanup User Business+ Subscriptions
-    if (adminDb) {
-      const activeBusinessPlus = await adminDb.collection('users')
-        .where('role', '==', 'business+')
-        .get();
-      
-      for (const userDoc of activeBusinessPlus.docs) {
+    let usersSnapshot: any = null;
+    if (adminDb && !adminDbFailed) {
+      try {
+        usersSnapshot = await adminDb.collection('users')
+          .where('role', '==', 'business+')
+          .get();
+        console.log('Admin SDK: Found users to check:', usersSnapshot.size);
+      } catch (e) {
+        console.error('Admin SDK users query failed, will try fallback:', e);
+      }
+    }
+
+    if (usersSnapshot) {
+      for (const userDoc of usersSnapshot.docs) {
         const data = userDoc.data();
         if (data.businessPlusExpiresAt && data.businessPlusExpiresAt < now) {
           await userDoc.ref.update({ role: 'business', businessplus: false });
@@ -69,8 +91,10 @@ export async function POST(req: NextRequest) {
         }
       }
     } else if (fallbackDb) {
+      console.log('Using Fallback SDK for users cleanup');
       const q = query(collection(fallbackDb, 'users'), where('role', '==', 'business+'));
       const snapshot = await getDocs(q);
+      console.log('Fallback SDK: Found users to check:', snapshot.size);
       for (const userDoc of snapshot.docs) {
         const data = userDoc.data();
         if (data.businessPlusExpiresAt && data.businessPlusExpiresAt < now) {
@@ -90,7 +114,7 @@ export async function POST(req: NextRequest) {
     });
 
   } catch (e: any) {
-    console.error("Cleanup error:", e);
+    console.error("Cleanup overall error:", e);
     return NextResponse.json({ success: false, message: e.message }, { status: 500 });
   }
 }
