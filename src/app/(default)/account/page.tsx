@@ -355,63 +355,64 @@ export default function AccountPage() {
   return (
     <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
       {userProfile && (
-        <Card className="mb-8 p-6 shadow-lg bg-card">
-          <div className="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-6">
-            <Avatar className="h-24 w-24 ring-2 ring-primary ring-offset-2 ring-offset-background">
+        <div className="relative mb-12 rounded-2xl overflow-hidden shadow-2xl border bg-card">
+          <div className="absolute inset-0 h-32 bg-gradient-to-r from-primary/80 via-primary to-primary/60 opacity-20"></div>
+          <div className="relative p-8 pt-12 flex flex-col sm:flex-row items-center sm:items-end space-y-6 sm:space-y-0 sm:space-x-8">
+            <Avatar className="h-32 w-32 ring-4 ring-background ring-offset-4 ring-offset-primary/10 shadow-xl transition-transform hover:scale-105 duration-300">
               <AvatarImage src={userProfile.profilePhotoUrl || undefined} alt={userProfile.name || 'User Avatar'} data-ai-hint="person avatar" />
-              <AvatarFallback className="text-3xl bg-primary/10 text-primary">
-                {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : <UserCircle className="h-12 w-12" />}
+              <AvatarFallback className="text-4xl bg-primary/10 text-primary font-bold">
+                {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : <UserCircle className="h-16 w-16" />}
               </AvatarFallback>
             </Avatar>
-            <div className="text-center sm:text-left">
-              <h1 className="text-3xl font-bold text-foreground">{userProfile.name || 'Потребител'}</h1>
-              <p className="text-md text-muted-foreground">{userProfile.email}</p>
+            <div className="text-center sm:text-left flex-1">
+              <h1 className="text-4xl font-extrabold tracking-tight text-foreground bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">{userProfile.name || 'Потребител'}</h1>
+              <p className="text-lg text-muted-foreground mt-1 flex items-center justify-center sm:justify-start gap-2">
+                 <UserCircle2 className="w-5 h-5 opacity-70"/> {userProfile.email}
+              </p>
               {userProfile.role && (
-                <Badge variant="secondary" className="mt-2 text-sm py-1 px-3">
-                  {getRoleDisplayName(userProfile.role)}
+                <Badge variant="secondary" className="mt-3 text-sm py-1.5 px-4 bg-primary/10 text-primary hover:bg-primary/20 transition-colors border-0">
+                  <Star className="w-4 h-4 mr-1.5 inline-block"/>{getRoleDisplayName(userProfile.role)}
                 </Badge>
               )}
             </div>
-            {(userProfile.role === 'business' || userProfile.role === 'business+') && (
-                <div className="sm:ml-auto pt-4 sm:pt-0">
-                    <Button asChild>
-                        <Link href="/business/manage">
-                            <Briefcase className="mr-2 h-4 w-4"/> Управление на Бизнеса
-                        </Link>
-                    </Button>
-                </div>
-            )}
-             {userProfile.role === 'admin' && (
-                <div className="sm:ml-auto pt-4 sm:pt-0">
-                    <Button asChild variant="outline">
-                        <Link href="/admin">
-                            <Settings2 className="mr-2 h-4 w-4"/> Админ Панел
-                        </Link>
-                    </Button>
-                </div>
-            )}
+            <div className="flex flex-col gap-3 w-full sm:w-auto pb-2">
+              {(userProfile.role === 'business' || userProfile.role === 'business+') && (
+                  <Button asChild size="lg" className="w-full sm:w-auto shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all hover:-translate-y-0.5">
+                      <Link href="/business/manage">
+                          <Briefcase className="mr-2 h-5 w-5"/> Управление на Бизнеса
+                      </Link>
+                  </Button>
+              )}
+               {userProfile.role === 'admin' && (
+                  <Button asChild variant="outline" size="lg" className="w-full sm:w-auto hover:bg-muted transition-colors">
+                      <Link href="/admin">
+                          <Settings2 className="mr-2 h-5 w-5"/> Админ Панел
+                      </Link>
+                  </Button>
+              )}
+            </div>
           </div>
-        </Card>
+        </div>
       )}
 
       <Tabs defaultValue="profile" className="w-full">
-        <TabsList className="inline-flex h-auto w-full flex-wrap items-center justify-center rounded-lg bg-muted p-1.5 text-muted-foreground mb-6 gap-1.5">
-          <TabsTrigger value="profile" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
+        <TabsList className="inline-flex h-auto w-full flex-wrap items-center justify-start rounded-xl bg-muted/50 p-2 text-muted-foreground mb-8 gap-2 border shadow-inner">
+          <TabsTrigger value="profile" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
             <Edit3 className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Профил
           </TabsTrigger>
-           <TabsTrigger value="daily-checkin" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
+           <TabsTrigger value="daily-checkin" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
             <Flame className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Daily Check-in
           </TabsTrigger>
-          <TabsTrigger value="reviews" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
+          <TabsTrigger value="reviews" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
             <MessageSquareText className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Отзиви
           </TabsTrigger>
-          <TabsTrigger value="bookings" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
+          <TabsTrigger value="bookings" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
             <History className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Резервации
           </TabsTrigger>
-          <TabsTrigger value="payments" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
+          <TabsTrigger value="payments" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
             <CreditCard className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Плащания
           </TabsTrigger>
-          <TabsTrigger value="favorites" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
+          <TabsTrigger value="favorites" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
             <Heart className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Любими
           </TabsTrigger>
         </TabsList>

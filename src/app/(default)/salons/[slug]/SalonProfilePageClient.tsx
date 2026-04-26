@@ -241,7 +241,23 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
         }
         const salonData = mapSalon(salonDocSnap.data(), salonDocSnap.id);
 
-        setDynamicAvailability(salonData.availability || {});
+        let availableTimes = salonData.availability?.[dateKey] || [];
+
+        // Fetch bookings to double-check and filter out already booked times
+        const bookingsRef = collection(firestore, 'bookings');
+        const bookingsQ = query(bookingsRef, where('salonId', '==', salonId), where('bookingDate', '==', dateKey));
+        const bookingsSnap = await getDocs(bookingsQ);
+        
+        const bookedTimes = bookingsSnap.docs
+            .map(d => d.data())
+            .filter(b => b.status !== 'cancelled' && b.status !== 'rejected')
+            .map(b => b.time);
+
+        if (bookedTimes.length > 0) {
+            availableTimes = availableTimes.filter((t: string) => !bookedTimes.includes(t));
+        }
+
+        setDynamicAvailability(prev => ({ ...prev, [dateKey]: availableTimes }));
     } catch (error) {
         console.error("Error fetching dynamic availability:", error);
         toast({ title: "Грешка", description: "Неуспешно зареждане на свободните часове.", variant: "destructive" });

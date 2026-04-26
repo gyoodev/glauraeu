@@ -82,6 +82,8 @@ export const createBooking = async (bookingDetails: {
 
     const { categoryIcon, ...serviceToStore } = bookingDetails.service;
 
+    const dateKey = format(new Date(bookingDetails.date), 'yyyy-MM-dd');
+
     const bookingDataForFirestore = {
       salonId: bookingDetails.salonId,
       salonName: bookingDetails.salonName,
@@ -90,6 +92,7 @@ export const createBooking = async (bookingDetails: {
       serviceId: bookingDetails.service.id,
       serviceName: bookingDetails.service.name,
       date: bookingDetails.date,
+      bookingDate: dateKey,
       time: bookingDetails.time,
       status: 'pending',
       createdAt: serverTimestamp(),
@@ -106,7 +109,6 @@ export const createBooking = async (bookingDetails: {
     const docRef = await addDoc(collection(firestoreInstance, 'bookings'), bookingDataForFirestore as any);
     
     const salonRef = doc(firestoreInstance, 'salons', bookingDetails.salonId);
-    const dateKey = format(new Date(bookingDetails.date), 'yyyy-MM-dd');
     await updateDoc(salonRef, {
         [`availability.${dateKey}`]: arrayRemove(bookingDetails.time)
     });

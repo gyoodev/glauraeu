@@ -188,12 +188,12 @@ export default function BusinessManagePage() {
         </div>
       ) : (
         <>
-          <header className="mb-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <header className="mb-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-card p-6 md:p-8 rounded-2xl shadow-sm border border-border/50">
             <div>
-              <h1 className="text-4xl font-bold tracking-tight text-foreground">Управление на Бизнеси</h1>
-              <p className="text-lg text-muted-foreground">Добре дошли, {userProfile.name}! Тук можете да управлявате Вашите салони.</p>
+              <h1 className="text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">Управление на Бизнеси</h1>
+              <p className="text-lg text-muted-foreground mt-2">Добре дошли, <span className="font-semibold text-foreground">{userProfile.name}</span>! Тук можете да управлявате Вашите салони.</p>
             </div>
-            <Button asChild size="lg">
+            <Button asChild size="lg" className="w-full sm:w-auto shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5">
               <Link href="/business/create">
                 <PlusCircle className="mr-2 h-5 w-5" />
                 Създай Нов Бизнес
@@ -201,8 +201,9 @@ export default function BusinessManagePage() {
             </Button>
           </header>
 
-          <Card className="mb-8 shadow-lg bg-gradient-to-r from-primary/80 to-primary text-primary-foreground">
-            <CardHeader>
+          <Card className="mb-12 shadow-xl bg-gradient-to-br from-primary via-primary/90 to-primary/80 text-primary-foreground border-0 overflow-hidden relative">
+            <div className="absolute top-0 right-0 -mt-10 -mr-10 w-40 h-40 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
+            <CardHeader className="relative z-10">
               <CardTitle className="text-2xl flex items-center gap-3">
                  {isBusinessPlusUser ? <Zap className="h-7 w-7 text-amber-300" /> : <Zap className="h-7 w-7" />}
                  {isBusinessPlusUser ? 'Вашият План: Glaura Бизнес+' : 'Отключете пълния потенциал с Glaura Бизнес+'}
@@ -247,30 +248,31 @@ export default function BusinessManagePage() {
               <div className="grid grid-cols-1 lg:grid-cols-1 gap-8">
                 {userBusinesses.map((business) => (
                   <div key={business.id} className="space-y-0">
-                    <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
-                      <CardHeader className="p-0">
+                    <Card className="shadow-md hover:shadow-2xl transition-all duration-300 flex flex-col overflow-hidden border border-border/50 group bg-card hover:-translate-y-1">
+                      <CardHeader className="p-0 relative">
                         <Link href={`/salons/${salonNameToSlug(business.name, business.id)}`} aria-label={`Преглед на ${business.name}`}>
-                          <div className="relative h-48 w-full overflow-hidden">
+                          <div className="relative h-56 w-full overflow-hidden">
                             <Image
                               src={business.heroImage || 'https://placehold.co/400x200.png'}
                               alt={`Изображение на ${business.name}`}
                               layout="fill"
                               objectFit="cover"
-                              className="rounded-t-lg"
+                              className="group-hover:scale-105 transition-transform duration-500"
                               data-ai-hint="salon exterior modern"
                             />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                           </div>
                         </Link>
                       </CardHeader>
-                      <CardContent className="p-4 flex-grow">
-                        <Link href={`/salons/${salonNameToSlug(business.name, business.id)}`} className="hover:underline">
-                          <CardTitle className="mb-2 text-xl font-semibold">{business.name}</CardTitle>
+                      <CardContent className="p-5 flex-grow">
+                        <Link href={`/salons/${salonNameToSlug(business.name, business.id)}`} className="hover:text-primary transition-colors">
+                          <CardTitle className="mb-2 text-2xl font-bold">{business.name}</CardTitle>
                         </Link>
-                        <CardDescription className="text-sm text-muted-foreground line-clamp-3">
+                        <CardDescription className="text-sm text-muted-foreground line-clamp-3 mt-2 leading-relaxed">
                           {business.description}
                         </CardDescription>
                       </CardContent>
-                      <CardFooter className="p-4 border-t flex flex-wrap justify-start items-center gap-2">
+                      <CardFooter className="p-5 border-t bg-muted/20 flex flex-wrap justify-start items-center gap-2.5">
                         <Button variant="outline" size="sm" asChild>
                           <Link href={`/salons/${salonNameToSlug(business.name, business.id)}`}>
                             <Eye className="mr-2 h-4 w-4" /> Преглед
