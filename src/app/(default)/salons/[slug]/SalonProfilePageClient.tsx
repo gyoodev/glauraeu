@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -828,12 +827,26 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                                               </div>
                                           </div>
 
-                                          
                                           {depositAmount > 0 && (
                                               <div className="pt-2 border-t border-blue-200 bg-blue-50/50 p-2 rounded mt-2">
                                                   <div className="flex justify-between items-center text-blue-900">
                                                       <span className="text-sm flex items-center gap-1 font-semibold">
-                                                                     </div>
+                                                          <ShieldCheck className="h-4 w-4" /> Изискуемо капаро:
+                                                      </span>
+                                                      <span className="font-bold">{formatPrice(depositAmount)}</span>
+                                                  </div>
+                                                  <p className="text-[10px] text-blue-700 mt-1">Остатъкът от {formatPrice(selectedService!.price - depositAmount)} се заплаща на място.</p>
+                                              </div>
+                                          )}
+                                      </div>
+                                      
+                                      <div className="space-y-4">
+                                          <div className="flex items-center gap-2 text-sm text-muted-foreground mt-4">
+                                              <Info className="h-4 w-4" />
+                                              <p>Моля, потвърдете Вашата резервация. Можете да я анулирате по-късно от Вашия профил.</p>
+                                          </div>
+                                      </div>
+                                  </div>
                               )}
 
                               {/* SUCCESS STATE */}
@@ -843,7 +856,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                                           <CheckCircle className="h-12 w-12 text-primary" />
                                       </div>
                                       <div className="text-center">
-                                          <h3 className="text-2xl font-bold">Резервацията е успешна!</h3>
+                                          <h3 className="text-2xl font-bold text-foreground">Резервацията е успешна!</h3>
                                           <p className="text-muted-foreground mt-2">Вашият час е потвърден. Очакваме Ви!</p>
                                       </div>
                                   </div>
@@ -879,23 +892,6 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                               {isBookingSuccess && (
                                   <Button onClick={() => setIsBookingDialogOpen(false)} className="w-full">Затвори</Button>
                               )}
-                          </DialogFooter>
-  {bookingStep > 1 && <Button variant="outline" onClick={() => setBookingStep(prev => prev - 1)}>Назад</Button>}
-                              {bookingStep < totalSteps && (
-                                <Button 
-                                  onClick={() => setBookingStep(prev => prev + 1)} 
-                                  disabled={
-                                    (bookingStep === 1 && !selectedService) || 
-                                    (showStaffStep && bookingStep === 2 && !selectedStaff) ||
-                                    (bookingStep === (showStaffStep ? 3 : 2) && !selectedBookingDate) || 
-                                    (bookingStep === (showStaffStep ? 4 : 3) && !selectedBookingTime)
-                                  } 
-                                  className="sm:ml-auto"
-                                >
-                                  Напред
-                                </Button>
-                              )}
-                              {bookingStep === totalSteps && <Button onClick={handleConfirmBooking} disabled={isBooking} className="sm:ml-auto">{isBooking ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}{isBooking ? "Резервиране..." : "Резервирай"}</Button>}
                           </DialogFooter>
                       </DialogContent>
                   </Dialog>
