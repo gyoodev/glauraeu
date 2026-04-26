@@ -108,7 +108,7 @@ export const createBooking = async (bookingDetails: {
     const salonRef = doc(firestoreInstance, 'salons', bookingDetails.salonId);
     const dateKey = format(new Date(bookingDetails.date), 'yyyy-MM-dd');
     await updateDoc(salonRef, {
-        [`availability.${dateKey}`]: arrayUnion(bookingDetails.time)
+        [`availability.${dateKey}`]: arrayRemove(bookingDetails.time)
     });
 
     return docRef.id;

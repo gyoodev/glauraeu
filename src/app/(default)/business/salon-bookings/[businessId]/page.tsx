@@ -133,15 +133,24 @@ export default function SalonBookingsPage() {
       await updateDoc(bookingRef, { status: newStatus });
       
       const bookingDate = new Date(booking.date);
+      const dateKey = format(bookingDate, 'yyyy-MM-dd');
+      const salonRef = doc(firestore, 'salons', booking.salonId);
+
       if (newStatus === 'cancelled' && oldStatus !== 'cancelled' && (isToday(bookingDate) || isFuture(bookingDate))) {
-        const salonRef = doc(firestore, 'salons', booking.salonId);
-        const dateKey = format(bookingDate, 'yyyy-MM-dd');
         await updateDoc(salonRef, {
             [`availability.${dateKey}`]: arrayUnion(booking.time)
         });
         toast({
             title: 'Часът е освободен',
             description: `Часът ${booking.time} на ${dateKey} е добавен обратно към наличните.`,
+        });
+      } else if (newStatus !== 'cancelled' && oldStatus === 'cancelled' && (isToday(bookingDate) || isFuture(bookingDate))) {
+        await updateDoc(salonRef, {
+            [`availability.${dateKey}`]: arrayRemove(booking.time)
+        });
+        toast({
+            title: 'Часът е зает',
+            description: `Часът ${booking.time} на ${dateKey} е премахнат от наличните.`,
         });
       }
 

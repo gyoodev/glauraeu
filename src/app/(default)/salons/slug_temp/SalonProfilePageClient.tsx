@@ -201,6 +201,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
 
   const [bookingStep, setBookingStep] = useState(1);
+  const [isBookingSuccess, setIsBookingSuccess] = useState(false);
 
   const salonNameToSlug = (name?: string, id?: string) => {
     if (!name || !id) return 'unknown-salon';
@@ -400,13 +401,20 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
         });
         
         await fetchAvailabilityForDate(selectedBookingDate, salon.id);
-        setSelectedBookingTime(undefined);
-
+        
+        setIsBookingSuccess(true);
+        
         toast({
             title: "Резервацията е успешна!",
             description: `Вашият час за ${selectedService.name} в ${salon.name}${selectedStaff ? ` при ${selectedStaff.name}` : ''} е потвърден.`,
         });
-        setIsBookingDialogOpen(false); // Close dialog on success
+
+        // Close and reset after a short delay so the user sees the success state
+        setTimeout(() => {
+          setIsBookingDialogOpen(false);
+          setIsBookingSuccess(false);
+          resetBookingFlow();
+        }, 2000);
     } catch (error: any) {
         console.error("Error confirming booking:", error);
         toast({
@@ -516,6 +524,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
     setSelectedBookingDate(undefined);
     setSelectedBookingTime(undefined);
     setBookingStep(1);
+    setIsBookingSuccess(false);
   };
   
   const displayImage = salon.heroImage || 'https://i.ibb.co/tk2jSDh/Chat-GPT-Image-Aug-19-2025-02-00-28-PM.webp';
@@ -824,27 +833,54 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                                               <div className="pt-2 border-t border-blue-200 bg-blue-50/50 p-2 rounded mt-2">
                                                   <div className="flex justify-between items-center text-blue-900">
                                                       <span className="text-sm flex items-center gap-1 font-semibold">
-                                                          <ShieldCheck className="h-4 w-4" /> Изискуемо капаро:
-                                                      </span>
-                                                      <span className="font-bold">{formatPrice(depositAmount)}</span>
-                                                  </div>
-                                                  <p className="text-[10px] text-blue-700 mt-1">Остатъкът от {formatPrice(selectedService!.price - depositAmount)} се заплаща на място.</p>
-                                              </div>
-                                          )}
+                                                                     </div>
+                              )}
+
+                              {/* SUCCESS STATE */}
+                              {isBookingSuccess && (
+                                  <div className="flex flex-col items-center justify-center py-10 space-y-4 animate-in fade-in zoom-in duration-300">
+                                      <div className="h-20 w-20 bg-primary/10 rounded-full flex items-center justify-center">
+                                          <CheckCircle className="h-12 w-12 text-primary" />
                                       </div>
-                                      
-                                      <div className="space-y-4">
-                                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                              <Info className="h-4 w-4" />
-                                              <p>Моля, потвърдете Вашата резервация. Можете да я анулирате по-късно от Вашия профил.</p>
-                                          </div>
+                                      <div className="text-center">
+                                          <h3 className="text-2xl font-bold">Резервацията е успешна!</h3>
+                                          <p className="text-muted-foreground mt-2">Вашият час е потвърден. Очакваме Ви!</p>
                                       </div>
                                   </div>
                               )}
                           </div>
 
                           <DialogFooter className="pt-4 border-t gap-2 sm:gap-0">
-                              {bookingStep > 1 && <Button variant="outline" onClick={() => setBookingStep(prev => prev - 1)}>Назад</Button>}
+                              {!isBookingSuccess && (
+                                  <>
+                                      {bookingStep > 1 && <Button variant="outline" onClick={() => setBookingStep(prev => prev - 1)}>Назад</Button>}
+                                      {bookingStep < totalSteps && (
+                                        <Button 
+                                          onClick={() => setBookingStep(prev => prev + 1)} 
+                                          disabled={
+                                            (bookingStep === 1 && !selectedService) || 
+                                            (showStaffStep && bookingStep === 2 && !selectedStaff) ||
+                                            (bookingStep === (showStaffStep ? 3 : 2) && !selectedBookingDate) || 
+                                            (bookingStep === (showStaffStep ? 4 : 3) && !selectedBookingTime)
+                                          } 
+                                          className="sm:ml-auto"
+                                        >
+                                          Напред
+                                        </Button>
+                                      )}
+                                      {bookingStep === totalSteps && (
+                                          <Button onClick={handleConfirmBooking} disabled={isBooking} className="sm:ml-auto">
+                                              {isBooking ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                              {isBooking ? "Резервиране..." : "Резервирай"}
+                                          </Button>
+                                      )}
+                                  </>
+                              )}
+                              {isBookingSuccess && (
+                                  <Button onClick={() => setIsBookingDialogOpen(false)} className="w-full">Затвори</Button>
+                              )}
+                          </DialogFooter>
+  {bookingStep > 1 && <Button variant="outline" onClick={() => setBookingStep(prev => prev - 1)}>Назад</Button>}
                               {bookingStep < totalSteps && (
                                 <Button 
                                   onClick={() => setBookingStep(prev => prev + 1)} 

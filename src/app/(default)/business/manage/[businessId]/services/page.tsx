@@ -38,9 +38,9 @@ const serviceSchema = z.object({
   category: z.string(), // Keep category
 });
 
-const manualServiceSchema = serviceSchema.omit({ id: true, category: true }); // Omit id for manual creation
+const manualServiceSchema = serviceSchema.omit({ id: true }); // Omit only id for manual creation
 
-type ManualServiceFormValues = z.infer<typeof manualServiceSchema> & { category: string };
+type ManualServiceFormValues = z.infer<typeof manualServiceSchema>;
 type EditServiceFormValues = z.infer<typeof serviceSchema>;
 
 export default function ServicesManagementPage() {
