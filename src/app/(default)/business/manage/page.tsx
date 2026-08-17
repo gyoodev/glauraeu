@@ -36,7 +36,9 @@ import {
   Star,
   CheckCircle2,
   Crown,
-  ChevronRight
+  ChevronRight,
+  Copy,
+  Check
 } from 'lucide-react';
 import Image from 'next/image'; 
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,6 +46,7 @@ import { format, subMonths, isFuture } from 'date-fns';
 import { bg } from 'date-fns/locale'; 
 import { mapSalon, mapBooking } from '@/utils/mappers';
 import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
 import AnalyticsCharts from '@/components/analytics/AnalyticsCharts';
 
 export const dynamic = "force-dynamic";
@@ -51,6 +54,8 @@ export const dynamic = "force-dynamic";
 const NUM_MONTHS_FOR_CHARTS = 6; // Display data for the last 6 months
 
 export default function BusinessManagePage() {
+  const { toast } = useToast();
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [userBusinesses, setUserBusinesses] = useState<Salon[]>([]);
@@ -74,6 +79,22 @@ export default function BusinessManagePage() {
   
   const isBusinessPlusUser = userProfile?.role === 'business+' || userProfile?.businessplus === true;
   const isPlusActive = isBusinessPlusUser && userProfile?.businessPlusExpiresAt && isFuture(new Date(userProfile.businessPlusExpiresAt));
+
+  const handleCopyId = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(id);
+    }
+    setCopiedId(id);
+    toast({
+      title: 'Копирано ID',
+      description: `ID-то на салона беше успешно копирано.`,
+    });
+    setTimeout(() => {
+      setCopiedId(null);
+    }, 2000);
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -327,7 +348,7 @@ export default function BusinessManagePage() {
                 <div className="space-y-3 max-w-2xl">
                   <div className="flex items-center gap-2">
                     <Badge className="bg-white/20 text-white hover:bg-white/30 backdrop-blur-md border border-white/20 font-extrabold text-xs px-3 py-1 rounded-full">
-                      {isPlusActive ? '✨ VIP СТАТУС' : '🚀 НАДГРАДИ'}
+                      {isPlusActive ? '✨ СТАТУС НА АБОНАМЕНТА' : '🚀 НАДГРАДИ'}
                     </Badge>
                     {isPlusActive && userProfile?.businessPlusExpiresAt && (
                       <span className="text-xs text-white/80 font-semibold">
@@ -442,9 +463,24 @@ export default function BusinessManagePage() {
                                 </p>
                               </div>
 
-                              <Badge variant="outline" className="self-start sm:self-center font-bold px-3 py-1 rounded-full text-xs bg-muted/40">
-                                ID: {business.id.slice(0, 8)}...
-                              </Badge>
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopyId(business.id, e)}
+                                className="self-start sm:self-center font-mono font-bold px-3 py-1 rounded-full text-xs bg-muted/40 hover:bg-muted/80 border border-border/60 hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 group/copy"
+                                title="Кликнете за копиране на ID"
+                              >
+                                {copiedId === business.id ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-500" />
+                                    <span className="text-emerald-600 dark:text-emerald-400 font-sans font-bold text-[11px]">Копирано!</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3 opacity-60 group-hover/copy:opacity-100 group-hover/copy:text-primary transition-opacity" />
+                                    <span>ID: {business.id.slice(0, 8)}...</span>
+                                  </>
+                                )}
+                              </button>
                             </div>
 
                             <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 leading-relaxed">
