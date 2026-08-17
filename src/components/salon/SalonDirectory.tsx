@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -8,8 +7,10 @@ import { FilterSidebar, type CategorizedService } from '@/components/salon/filte
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Search, ListOrdered, ShoppingBag, Home, TrendingUp } from 'lucide-react';
+import { Search, ListOrdered, ShoppingBag, Home, TrendingUp, Sparkles, X, Flame } from 'lucide-react';
 import { PromotedSalons } from '@/components/salon/PromotedSalons';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 const DEFAULT_MIN_RATING = 0;
 const DEFAULT_MAX_PRICE = 500;
@@ -21,7 +22,7 @@ const ALL_SERVICES_IN_CATEGORY_VALUE = "--all-services-in-category--";
 
 interface SalonDirectoryProps {
     initialSalons: Salon[];
-    initialPromotedSalons: Salon[]; // Keep for future use, but logic will be simplified
+    initialPromotedSalons: Salon[];
     initialRegularSalons: Salon[];
     categorizedServices: CategorizedService[];
     regionsAndCities: { region: string; cities: string[] }[];
@@ -29,7 +30,7 @@ interface SalonDirectoryProps {
 
 export function SalonDirectory({
     initialSalons,
-    initialPromotedSalons, // Keep prop
+    initialPromotedSalons,
     initialRegularSalons,
     categorizedServices,
     regionsAndCities
@@ -44,7 +45,7 @@ export function SalonDirectory({
     minRating: DEFAULT_MIN_RATING,
     maxPrice: DEFAULT_MIN_PRICE,
   });
-  const [sortOrder, setSortOrder] = useState<string>('createdAt_desc'); // Default to newest
+  const [sortOrder, setSortOrder] = useState<string>('createdAt_desc');
 
   const hasActiveFilters = useMemo(() => {
     return searchTerm.trim() !== '' ||
@@ -78,9 +79,8 @@ export function SalonDirectory({
     const today = new Date();
     const dayOfMonth = today.getDate();
     let targetSalon: Salon | null = null;
-    let title = 'Най-разглеждан салон за месеца';
+    let title = 'Най-разглеждан салон на месеца';
 
-    // If it's the first 5 days of the month, show last month's winner
     if (dayOfMonth <= 5) {
       const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
       const lastMonthKey = lastMonth.toISOString().slice(0, 7);
@@ -106,7 +106,8 @@ export function SalonDirectory({
       const lowercasedTerm = searchTerm.toLowerCase();
       tempSalons = tempSalons.filter(salon =>
         salon.name.toLowerCase().includes(lowercasedTerm) ||
-        (salon.description && salon.description.toLowerCase().includes(lowercasedTerm))
+        (salon.description && salon.description.toLowerCase().includes(lowercasedTerm)) ||
+        (salon.city && salon.city.toLowerCase().includes(lowercasedTerm))
       );
     }
     
@@ -178,105 +179,144 @@ export function SalonDirectory({
   const handleFilterChange = (newFilters: Record<string, any>) => {
     setFilters(prevFilters => ({ ...prevFilters, ...newFilters }));
   };
+
+  const handleClearSearch = () => {
+    setSearchTerm('');
+  };
   
   return (
-    <div className="flex flex-col md:flex-row gap-8">
-      <aside className="w-full md:w-1/4 lg:w-1/5">
+    <div className="flex flex-col lg:flex-row gap-8 items-start">
+      {/* Sidebar Filters */}
+      <aside className="w-full lg:w-80 shrink-0">
         <FilterSidebar 
           onFilterChange={handleFilterChange} 
           regionsAndCities={regionsAndCities} 
           categorizedServices={categorizedServices}
         />
       </aside>
-      <main className="w-full md:w-3/4 lg:w-4/5">
-        <div className="mb-8 flex flex-col sm:flex-row gap-4 items-center">
-          <div className="relative flex-grow w-full sm:w-auto">
+
+      {/* Main Content */}
+      <main className="w-full flex-1 space-y-8">
+        {/* Search & Sort Bar */}
+        <div className="flex flex-col sm:flex-row gap-3 items-center">
+          <div className="relative flex-grow w-full">
             <Input
               type="text"
-              placeholder="Търсене на салон по име или описание..."
+              placeholder="Търсете салон по име, град или описание..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 text-base py-5 rounded-xl shadow-sm border-border/80 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all bg-card/60 backdrop-blur-sm"
+              className="pl-11 pr-10 text-sm sm:text-base py-5 rounded-2xl shadow-md border-border/70 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all bg-card/85 backdrop-blur-xl"
             />
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-primary" />
+            {searchTerm && (
+              <button 
+                onClick={handleClearSearch}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label="Изчисти търсенето"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
-          <div className="w-full sm:w-auto sm:min-w-[200px]">
+
+          <div className="w-full sm:w-auto sm:min-w-[210px]">
             <Label htmlFor="sortOrder" className="sr-only">Подреди по</Label>
             <Select value={sortOrder} onValueChange={setSortOrder}>
-              <SelectTrigger id="sortOrder" className="text-base py-2.5 rounded-xl shadow-sm border-border/80 focus:border-primary focus:ring-2 focus:ring-primary/20 h-auto bg-card/60 backdrop-blur-sm">
+              <SelectTrigger id="sortOrder" className="text-sm py-5 rounded-2xl shadow-md border-border/70 focus:border-primary h-auto bg-card/85 backdrop-blur-xl">
                  <ListOrdered className="h-4 w-4 mr-2 text-primary" />
                 <SelectValue placeholder="Подреди по..." />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-border/70 shadow-lg">
-                <SelectItem value="createdAt_desc">Най-нови</SelectItem>
-                <SelectItem value="rating_desc">Рейтинг (най-висок)</SelectItem>
-                <SelectItem value="rating_asc">Рейтинг (най-нисък)</SelectItem>
-                <SelectItem value="name_asc">Име (А-Я)</SelectItem>
-                <SelectItem value="name_desc">Име (Я-А)</SelectItem>
+              <SelectContent className="rounded-2xl border-border/70 shadow-2xl bg-popover/95 backdrop-blur-xl">
+                <SelectItem value="createdAt_desc" className="rounded-lg">Най-нови салони</SelectItem>
+                <SelectItem value="rating_desc" className="rounded-lg">Рейтинг (най-висок)</SelectItem>
+                <SelectItem value="rating_asc" className="rounded-lg">Рейтинг (най-нисък)</SelectItem>
+                <SelectItem value="name_asc" className="rounded-lg">Име (А-Я)</SelectItem>
+                <SelectItem value="name_desc" className="rounded-lg">Име (Я-А)</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </div>
 
+        {/* Dynamic Results vs Showcase */}
         {hasActiveFilters ? (
-            <div>
-                 <h2 className="text-2xl font-bold flex items-center mb-5 tracking-tight">
-                    <Search className="mr-3 h-6 w-6 text-primary" />
-                    Резултати от търсенето ({filteredSalons.length})
-                  </h2>
-                {filteredSalons.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {filteredSalons.map((salon) => (
-                          <SalonCard key={salon.id} salon={salon} />
-                      ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed border-border/80">
-                      <Search className="mx-auto h-16 w-16 text-muted-foreground/60 mb-4" />
-                      <h3 className="text-xl font-semibold text-foreground">Няма намерени салони.</h3>
-                      <p className="text-muted-foreground mt-2 max-w-md mx-auto text-sm">
-                          Моля, променете критериите си за търсене или нулирайте избраните филтри.
-                      </p>
-                  </div>
-                )}
-            </div>
-        ) : (
-           <div className="space-y-12">
-              {mostViewedSalon && (
-                <div className="relative">
-                   <div className="flex items-center justify-between mb-4">
-                     <h2 className="text-2xl font-bold flex items-center tracking-tight">
-                        <TrendingUp className="mr-3 h-6 w-6 text-primary" />
-                        {mostViewedTitle}
-                     </h2>
-                   </div>
-                   <div className="grid grid-cols-1">
-                      <SalonCard salon={mostViewedSalon} />
-                   </div>
-                </div>
-              )}
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl sm:text-2xl font-black flex items-center tracking-tight text-foreground">
+                  <Search className="mr-2.5 h-6 w-6 text-primary" />
+                  Резултати от търсенето
+                </h2>
+                <Badge variant="outline" className="px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border-primary/30">
+                  {filteredSalons.length} {filteredSalons.length === 1 ? 'салон' : 'салона'}
+                </Badge>
+              </div>
+
               {filteredSalons.length > 0 ? (
-                <div>
-                  <h2 className="text-2xl font-bold flex items-center mb-5 tracking-tight">
-                    <Home className="mr-3 h-6 w-6 text-primary" />
-                    Всички салони
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                     {filteredSalons.map((salon) => (
-                      <SalonCard key={salon.id} salon={salon} />
+                        <SalonCard key={salon.id} salon={salon} />
                     ))}
-                  </div>
                 </div>
               ) : (
-                 <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed border-border/80">
-                  <ShoppingBag className="mx-auto h-16 w-16 text-muted-foreground/60 mb-4" />
-                  <h3 className="text-xl font-semibold text-foreground">Добре дошли в Glaura!</h3>
-                  <p className="text-muted-foreground mt-2 max-w-md mx-auto text-sm">
-                      Използвайте търсачката или филтрите, за да намерите перфектния салон за Вас.
-                  </p>
-              </div>
+                <div className="text-center py-20 bg-card/60 backdrop-blur-md rounded-3xl border border-dashed border-border/80 p-8 space-y-4">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground">
+                      <Search className="h-8 w-8" />
+                    </div>
+                    <div className="space-y-1 max-w-sm mx-auto">
+                      <h3 className="text-lg font-bold text-foreground">Няма намерени салони</h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground">
+                        Опитайте с друго име, променете ценовия диапазон или изберете друг град от филтрите.
+                      </p>
+                    </div>
+                </div>
               )}
-          </div>
+            </div>
+        ) : (
+           <div className="space-y-10">
+              {/* Featured / Most Viewed Spotlight Card */}
+              {mostViewedSalon && (
+                <div className="relative rounded-3xl p-6 md:p-8 border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-card/85 to-card/85 backdrop-blur-xl shadow-xl space-y-6">
+                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                     <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-xl bg-amber-500/20 text-amber-500 shadow-inner">
+                          <Flame className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+                            {mostViewedTitle}
+                          </h2>
+                          <p className="text-xs text-muted-foreground">Най-популярното студио с най-голям интерес от клиенти</p>
+                        </div>
+                     </div>
+                     <Badge className="self-start sm:self-center font-bold px-3 py-1 rounded-full bg-amber-500 text-white shadow-sm text-xs">
+                       🔥 Топ Избор
+                     </Badge>
+                   </div>
+                   
+                   <div className="max-w-md">
+                     <SalonCard salon={mostViewedSalon} />
+                   </div>
+                </div>
+              )}
+
+              {/* All Salons Grid */}
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
+                    <Sparkles className="h-6 w-6 text-primary" />
+                    Всички Салони
+                  </h2>
+                  <Badge variant="outline" className="px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border-primary/30">
+                    {filteredSalons.length} салона
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {filteredSalons.map((salon) => (
+                    <SalonCard key={salon.id} salon={salon} />
+                  ))}
+                </div>
+              </div>
+           </div>
         )}
       </main>
     </div>

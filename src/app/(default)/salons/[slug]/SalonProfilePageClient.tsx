@@ -596,7 +596,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
         </div>
       </div>
     )}
-    <div className="relative w-full h-[400px] overflow-hidden mb-8">
+    <div className="relative w-full h-[420px] sm:h-[480px] overflow-hidden mb-8 shadow-2xl">
       <Image 
         src={displayImage}
         alt={`Предна снимка на салон ${salon.name} в град ${salon.city}`}
@@ -606,11 +606,28 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
         priority 
         data-ai-hint="Salon facade building" 
       />
-      <div className="absolute inset-0 bg-black/50"></div>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-white p-4">
-        <h1 className="text-4xl md:text-6xl font-bold tracking-tight drop-shadow-lg">{salon.name}</h1>
-         
-        <p className="text-lg md:text-xl mt-4 max-w-2xl mx-auto drop-shadow-md">{salon.description?.substring(0, 100)}...</p>
+      <div className="absolute inset-0 bg-gradient-to-t from-background via-black/50 to-black/60" />
+      <div className="absolute inset-0 flex flex-col items-center justify-end text-center text-white p-6 pb-12 space-y-4">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {salon.city && (
+            <span className="px-3.5 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold flex items-center gap-1 shadow-sm">
+              <MapPin className="h-3.5 w-3.5 text-primary" /> {salon.city}
+            </span>
+          )}
+          {typeof salon.rating === 'number' && salon.rating > 0 && (
+            <span className="px-3.5 py-1 rounded-full bg-amber-400 backdrop-blur-md text-xs font-bold flex items-center gap-1 shadow-sm text-neutral-900">
+              <Star className="h-3.5 w-3.5 fill-neutral-900" /> {salon.rating.toFixed(1)} ({salon.reviewCount || 0} отзива)
+            </span>
+          )}
+        </div>
+        <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight drop-shadow-xl text-white">
+          {salon.name}
+        </h1>
+        {salon.description && (
+          <p className="text-sm sm:text-base md:text-lg max-w-2xl mx-auto drop-shadow-md text-white/90 line-clamp-2">
+            {salon.description}
+          </p>
+        )}
       </div>
     </div>
 
@@ -680,14 +697,14 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
               <div className="my-8 text-center">
                   <Dialog open={isBookingDialogOpen} onOpenChange={(isOpen) => { setIsBookingDialogOpen(isOpen); if (!isOpen) resetBookingFlow(); }}>
                       <DialogTrigger asChild>
-                          <Button size="lg" className="w-full sm:w-auto text-lg py-6 px-10 shadow-lg hover:shadow-xl transition-shadow">
-                          <CalendarCheck className="mr-2 h-5 w-5" />
-                          Резервирай час
+                          <Button size="lg" className="w-full sm:w-auto text-base sm:text-lg py-6 px-10 rounded-2xl font-extrabold bg-gradient-to-r from-purple-600 via-primary to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-xl shadow-primary/25 hover:shadow-primary/40 transition-all hover:-translate-y-0.5">
+                          <CalendarCheck className="mr-2.5 h-6 w-6" />
+                          Резервирай час онлайн
                           </Button>
                       </DialogTrigger>
-                      <DialogContent className="sm:max-w-xl md:max-w-2xl lg:max-w-3xl w-[95vw] rounded-lg">
+                      <DialogContent className="sm:max-w-xl md:max-w-2xl lg:max-w-3xl w-[95vw] rounded-3xl border-border/70 bg-card/95 backdrop-blur-xl shadow-2xl p-6 md:p-8">
                           <DialogHeader>
-                              <DialogTitle>Резервация в {salon.name}</DialogTitle>
+                              <DialogTitle className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">Резервация в {salon.name}</DialogTitle>
                               <DialogDescription>Следвайте стъпките, за да запазите Вашия час.</DialogDescription>
                           </DialogHeader>
 
@@ -925,68 +942,116 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
                 )}
               </TabsList>
 
-              <TabsContent value="info" className="mt-0 md:mt-0 bg-card/85 backdrop-blur-xl p-6 md:p-8 rounded-3xl border border-border/70 shadow-xl">
-                <h3 className="text-xl font-semibold mb-4 text-foreground">Информация за Салона</h3>
-                <div className="space-y-4">
-                  <div className="flex items-center text-sm text-muted-foreground">
-                      <MapPin className="h-4 w-4 mr-2 text-primary flex-shrink-0"/>
-                      <span>{addressString || 'Няма предоставен адрес'}</span>
+              <TabsContent value="info" className="mt-0 md:mt-0 bg-card/85 backdrop-blur-xl p-6 md:p-8 rounded-3xl border border-border/70 shadow-xl space-y-6">
+                <h3 className="text-xl font-extrabold text-foreground tracking-tight flex items-center gap-2">
+                  <Info className="h-5 w-5 text-primary" />
+                  Информация за Салона
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-muted/30 border border-border/50">
+                      <div className="p-2.5 rounded-xl bg-primary/15 text-primary shrink-0">
+                        <MapPin className="h-4 w-4"/>
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Адрес</p>
+                        <p className="text-sm font-semibold text-foreground mt-0.5">{addressString || 'Няма предоставен адрес'}</p>
+                      </div>
                   </div>
-                  <div className="flex items-center text-sm text-muted-foreground">
-                      <Phone className="h-4 w-4 mr-2 text-primary flex-shrink-0"/>
-                      {salon.phoneNumber ? (
-                        <a href={`tel:${salon.phoneNumber}`} className="hover:text-primary hover:underline">{salon.phoneNumber}</a>
-                      ) : (
-                        <span>Няма предоставен телефон</span>
-                      )}
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-muted/30 border border-border/50">
+                      <div className="p-2.5 rounded-xl bg-primary/15 text-primary shrink-0">
+                        <Phone className="h-4 w-4"/>
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Телефон</p>
+                        {salon.phoneNumber ? (
+                          <a href={`tel:${salon.phoneNumber}`} className="text-sm font-semibold text-primary hover:underline block mt-0.5">{salon.phoneNumber}</a>
+                        ) : (
+                          <p className="text-sm text-muted-foreground mt-0.5">Няма предоставен телефон</p>
+                        )}
+                      </div>
                   </div>
                 </div>
 
-                <div className="mt-6">
-                  <h4 className="text-lg font-semibold mb-3 text-foreground flex items-center"><Clock className="mr-2 h-5 w-5 text-primary" />Работно време</h4>
-                  <ul className="space-y-2 text-sm">
+                <div className="space-y-3 pt-2">
+                  <h4 className="text-base font-bold text-foreground flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-primary" />
+                    Работно време
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
                     {daysOrder.map(dayKey => {
                         const dayInfo = salon.workingHours?.[dayKey];
                         const isToday = dayKey === todayKey;
-                        return (<li key={dayKey} className={cn("flex justify-between items-center p-2 rounded-md", isToday && "bg-secondary")}><span className={cn("font-medium", isToday ? "text-primary" : "text-foreground")}>{dayTranslations[dayKey] || dayKey}</span>{dayInfo && !dayInfo.isOff && dayInfo.open && dayInfo.close ? (<span className="font-mono text-foreground">{dayInfo.open} – {dayInfo.close}</span>) : (<span className="text-muted-foreground italic">Почивен ден</span>)}</li>)
+                        return (
+                          <div 
+                            key={dayKey} 
+                            className={cn(
+                              "flex justify-between items-center p-3 rounded-xl border transition-all", 
+                              isToday 
+                                ? "bg-primary/10 border-primary/40 ring-1 ring-primary/20 font-bold" 
+                                : "bg-muted/20 border-border/40 text-muted-foreground"
+                            )}
+                          >
+                            <span className={cn(isToday ? "text-primary" : "text-foreground font-medium")}>
+                              {dayTranslations[dayKey] || dayKey} {isToday && "(Днес)"}
+                            </span>
+                            {dayInfo && !dayInfo.isOff && dayInfo.open && dayInfo.close ? (
+                              <span className="font-mono text-foreground font-semibold">{dayInfo.open} – {dayInfo.close}</span>
+                            ) : (
+                              <span className="text-muted-foreground italic">Почивен ден</span>
+                            )}
+                          </div>
+                        );
                     })}
-                  </ul>
+                  </div>
                 </div>
-                 {(salon.location || salon.address) && (
-                    <div className="mt-6">
-                        <h3 className="text-xl font-semibold mb-4 text-foreground">Местоположение на Картата</h3>
-                        <div className="w-full h-[400px] rounded-lg overflow-hidden shadow-md border">
-                            <LeafletMap key={salon.id} center={salon.location ?? undefined} address={salon.address} markerText={salon.name} />
-                        </div>
-                        <div className="mt-4 flex justify-center">
-                          <Button asChild>
-                              <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer">
-                                  <Navigation className="mr-2 h-4 w-4" />
-                                  Навигирай ме
-                              </a>
-                          </Button>
-                        </div>
-                    </div>
+
+                {(salon.location || salon.address) && (
+                  <div className="space-y-4 pt-4 border-t border-border/40">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <h4 className="text-base font-bold text-foreground flex items-center gap-2">
+                          <Navigation className="h-4 w-4 text-primary" />
+                          Местоположение на Картата
+                        </h4>
+                        <Button asChild size="sm" variant="outline" className="rounded-xl self-start sm:self-center font-bold">
+                          <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer">
+                              <Navigation className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                              Отвори в Google Maps
+                          </a>
+                        </Button>
+                      </div>
+                      <div className="w-full h-[380px] rounded-2xl overflow-hidden shadow-inner border border-border/60">
+                          <LeafletMap key={salon.id} center={salon.location ?? undefined} address={salon.address} markerText={salon.name} />
+                      </div>
+                  </div>
                 )}
-                </TabsContent>
-              <TabsContent value="services" className="mt-0 md:mt-0 bg-card p-6 rounded-lg shadow-md">
-                <h3 className="text-xl font-semibold mb-4 text-foreground">Услуги</h3>
-                <div className="space-y-1">
-                  {hasServices ? salon.services?.map(service => (<ServiceListItem key={service.id} service={service} />)) : <p className="text-muted-foreground">Все още няма добавени услуги за този салон.</p>}
+              </TabsContent>
+              <TabsContent value="services" className="mt-0 md:mt-0 bg-card/85 backdrop-blur-xl p-6 md:p-8 rounded-3xl border border-border/70 shadow-xl space-y-6">
+                <h3 className="text-xl font-extrabold text-foreground tracking-tight flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  Услуги & Цени
+                </h3>
+                <div className="space-y-3">
+                  {hasServices ? salon.services?.map(service => (<ServiceListItem key={service.id} service={service} />)) : <p className="text-muted-foreground text-sm">Все още няма добавени услуги за този салон.</p>}
                 </div>
               </TabsContent>
-              <TabsContent value="reviews" id="reviews" className="mt-0 md:mt-0 bg-card p-6 rounded-lg shadow-md">
-                <h3 className="text-xl font-semibold mb-4 text-foreground flex items-center"><MessageSquare className="mr-2 h-5 w-5 text-primary"/>Отзиви</h3>
-                {isLoadingReviews ? (<div className="space-y-4">{[...Array(3)].map((_, i) => (<Card key={i} className="shadow-sm"><CardHeader><Skeleton className="h-5 w-1/3 mb-1" /><Skeleton className="h-4 w-1/4" /></CardHeader><CardContent className="space-y-2"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-2/3" /></CardContent></Card>))}</div>) : displayedReviews.length > 0 ? (<div className="space-y-6">{displayedReviews.map(review => (<ReviewCard key={review.id} review={review} />))}</div>) : (<p className="text-muted-foreground">Все още няма отзиви. Бъдете първият, който ще остави отзив!</p>)}
-                {hasMoreReviews && !isLoadingReviews && displayedReviews.length > 0 && (<div className="mt-6 text-center"><Button onClick={fetchMoreReviews}>Зареди още отзиви</Button></div>)}
-                {auth.currentUser && (<div className="mt-6">{showReviewForm ? (<AddReviewForm onAddReview={handleReviewSubmit} onCancel={() => setShowReviewForm(false)}/>) : (<Button variant="outline" onClick={() => setShowReviewForm(true)} data-ai-hint="Add review button" className="w-full">Добави Отзив</Button>)}</div>)}
-                {auth.currentUser && userReviews.length > 0 && !showReviewForm && (<div className="mt-8 bg-card p-6 rounded-lg shadow-md"><h3 className="text-xl font-semibold mb-4 text-foreground flex items-center"><ThumbsUp className="mr-2 h-5 w-5 text-primary" /> Вашите Отзиви за този салон</h3><div className="space-y-6">{userReviews.map(review => (<ReviewCard key={review.id} review={review} />))}</div></div>)}
+              <TabsContent value="reviews" id="reviews" className="mt-0 md:mt-0 bg-card/85 backdrop-blur-xl p-6 md:p-8 rounded-3xl border border-border/70 shadow-xl space-y-6">
+                <h3 className="text-xl font-extrabold text-foreground tracking-tight flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5 text-primary"/>
+                  Отзиви и Оценки
+                </h3>
+                {isLoadingReviews ? (<div className="space-y-4">{[...Array(3)].map((_, i) => (<Card key={i} className="shadow-sm rounded-2xl p-4 border border-border/60"><CardHeader className="p-0"><Skeleton className="h-5 w-1/3 mb-1" /><Skeleton className="h-4 w-1/4" /></CardHeader><CardContent className="space-y-2 p-0 pt-3"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-2/3" /></CardContent></Card>))}</div>) : displayedReviews.length > 0 ? (<div className="space-y-4">{displayedReviews.map(review => (<ReviewCard key={review.id} review={review} />))}</div>) : (<p className="text-muted-foreground text-sm">Все още няма отзиви. Бъдете първият, който ще сподели своите впечатления!</p>)}
+                {hasMoreReviews && !isLoadingReviews && displayedReviews.length > 0 && (<div className="mt-6 text-center"><Button variant="outline" className="rounded-xl" onClick={fetchMoreReviews}>Зареди още отзиви</Button></div>)}
+                {auth.currentUser && (<div className="mt-6">{showReviewForm ? (<AddReviewForm onAddReview={handleReviewSubmit} onCancel={() => setShowReviewForm(false)}/>) : (<Button variant="outline" onClick={() => setShowReviewForm(true)} data-ai-hint="Add review button" className="w-full rounded-xl font-semibold">Добави Отзив</Button>)}</div>)}
+                {auth.currentUser && userReviews.length > 0 && !showReviewForm && (<div className="mt-8 bg-muted/30 p-6 rounded-2xl border border-border/60"><h3 className="text-lg font-bold mb-4 text-foreground flex items-center"><ThumbsUp className="mr-2 h-4 w-4 text-primary" /> Вашите отзиви за този салон</h3><div className="space-y-4">{userReviews.map(review => (<ReviewCard key={review.id} review={review} />))}</div></div>)}
               </TabsContent>
-              <TabsContent value="gallery" className="mt-0 md:mt-0 bg-card p-6 rounded-lg shadow-md">
+              <TabsContent value="gallery" className="mt-0 md:mt-0 bg-card/85 backdrop-blur-xl p-6 md:p-8 rounded-3xl border border-border/70 shadow-xl space-y-6">
                 <SalonGallery photos={salon.photos || []} salonName={salon.name || ''} salonCity={salon.city || ''} />
               </TabsContent>
-              <TabsContent value="videos" className="mt-0 md:mt-0 bg-card p-6 rounded-lg shadow-md">
-                <h3 className="text-xl font-semibold mb-4 text-foreground">Видеоклипове</h3>
+              <TabsContent value="videos" className="mt-0 md:mt-0 bg-card/85 backdrop-blur-xl p-6 md:p-8 rounded-3xl border border-border/70 shadow-xl space-y-6">
+                <h3 className="text-xl font-extrabold text-foreground tracking-tight flex items-center gap-2">
+                  <Video className="h-5 w-5 text-primary" />
+                  Видеоклипове и Процедури
+                </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {(salon.videos || []).map((videoUrl, index) => {
                     const embedUrl = getYouTubeEmbedUrl(videoUrl);
