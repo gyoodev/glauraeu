@@ -38,16 +38,28 @@ async function getSubscriptionPrices() {
   if (adminDb) {
     try {
       const settingsDoc = await adminDb.collection('settings').doc('websiteSettings').get();
-      const data = settingsDoc.data();
-      if (settingsDoc.exists && data) {
-        const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
-        return {
-          monthlyPrice,
-          yearlyPrice: data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
-          silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
-          goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
-          diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
-        };
+      if (settingsDoc.exists) {
+        const data = settingsDoc.data();
+        if (data) {
+          const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
+          return {
+            monthlyPrice,
+            yearlyPrice: data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+            silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
+            goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
+            diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
+          };
+        }
+      } else {
+        // Auto-create websiteSettings with default prices
+        await adminDb.collection('settings').doc('websiteSettings').set({
+          businessPlusMonthlyPrice: defaults.monthlyPrice,
+          businessPlusYearlyPrice: defaults.yearlyPrice,
+          silverPromotionPrice: defaults.silverPrice,
+          goldPromotionPrice: defaults.goldPrice,
+          diamondPromotionPrice: defaults.diamondPrice,
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
       }
     } catch (e) {
       console.error('Admin SDK fetch failed:', e);
@@ -277,8 +289,8 @@ export async function POST(req: NextRequest) {
       let fulfilled = false;
       if (useAdmin) {
         try {
-          await adminDb!.collection('salons').doc(businessId).update({ promotion: newPromotion });
-          await adminDb!.collection('promotionsPayments').doc(captureId).set(paymentRecord);
+          await adminDb!.collection('salons').doc(businessId).set({ promotion: newPromotion }, { merge: true });
+          await adminDb!.collection('promotionsPayments').doc(captureId).set(paymentRecord, { merge: true });
           fulfilled = true;
         } catch (e) {
           console.error("Admin SDK Salon Fulfillment failed, trying fallback:", e);
@@ -287,8 +299,8 @@ export async function POST(req: NextRequest) {
       }
       if (!fulfilled && fallbackDb) {
         try {
-          await clientUpdateDoc(clientDoc(fallbackDb, 'salons', businessId), { promotion: newPromotion });
-          await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', captureId), paymentRecord);
+          await clientSetDoc(clientDoc(fallbackDb, 'salons', businessId), { promotion: newPromotion }, { merge: true });
+          await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', captureId), paymentRecord, { merge: true });
           fulfilled = true;
         } catch (fallbackErr) {
           console.error("Fallback SDK Salon Fulfillment failed:", fallbackErr);
@@ -332,11 +344,12 @@ export async function POST(req: NextRequest) {
         businessPlusActivatedAt: now.toISOString(),
         businessPlusPackageId: chosenPackage.id,
         businessplus: true,
+        lastUpdatedAt: now.toISOString(),
       };
 
       const paymentRecord = {
         businessId: null,
-        businessName: userData?.name || 'Потребител',
+        businessName: userData?.name || userData?.displayName || 'Потребител',
         promotionId: chosenPackage.id,
         promotionDetails: chosenPackage.name,
         amount: chosenPackage.price,
@@ -346,7 +359,7 @@ export async function POST(req: NextRequest) {
         transactionId: captureId,
         createdAt: useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
         userId,
-        ownerName: userData?.name || null,
+        ownerName: userData?.name || userData?.displayName || null,
         ownerEmail: userData?.email || null,
         type: 'subscription',
       };
@@ -354,8 +367,8 @@ export async function POST(req: NextRequest) {
       let fulfilled = false;
       if (useAdmin) {
         try {
-          await adminDb!.collection('users').doc(userId).update(userUpdate);
-          await adminDb!.collection('promotionsPayments').doc(captureId).set(paymentRecord);
+          await adminDb!.collection('users').doc(userId).set(userUpdate, { merge: true });
+          await adminDb!.collection('promotionsPayments').doc(captureId).set(paymentRecord, { merge: true });
           fulfilled = true;
         } catch (e) {
           console.error("Admin SDK Business+ Fulfillment failed, trying fallback:", e);
@@ -364,8 +377,8 @@ export async function POST(req: NextRequest) {
       }
       if (!fulfilled && fallbackDb) {
         try {
-          await clientUpdateDoc(clientDoc(fallbackDb, 'users', userId), userUpdate as any);
-          await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', captureId), paymentRecord);
+          await clientSetDoc(clientDoc(fallbackDb, 'users', userId), userUpdate as any, { merge: true });
+          await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', captureId), paymentRecord, { merge: true });
           fulfilled = true;
         } catch (fallbackErr) {
           console.error("Fallback SDK Business+ Fulfillment failed:", fallbackErr);

@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
                     expiresAt: expiryDate.toISOString(),
                     paymentMethod: 'stripe', transactionId: session.id, type: 'one_time',
                 };
-                await salonRef.update({ promotion: newPromotion });
+                await salonRef.set({ promotion: newPromotion }, { merge: true });
 
                 await adminDb.collection('promotionsPayments').add({
                     businessId: businessId,
@@ -118,11 +118,12 @@ export async function POST(req: NextRequest) {
                 const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
                 const expiryDate = new Date(subscription.current_period_end * 1000);
 
-                await userRef.update({
+                await userRef.set({
                     role: 'business+',
                     businessPlusExpiresAt: expiryDate.toISOString(),
-                    businessplus: true
-                });
+                    businessplus: true,
+                    lastUpdatedAt: new Date().toISOString(),
+                }, { merge: true });
 
                 await adminDb.collection('subscriptions').doc(subscription.id).set({
                     userId: userId,

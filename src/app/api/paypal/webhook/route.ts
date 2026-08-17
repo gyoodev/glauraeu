@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
                 type: "one_time",
             };
 
-            await salonRef.update({ promotion: newPromotion });
+            await salonRef.set({ promotion: newPromotion }, { merge: true });
             await dbTransactionRef.set({
                 businessId: businessOrUserId,
                 businessName: salonName,
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
                 ownerName: salonData?.ownerName || null,
                 ownerEmail: salonData?.ownerEmail || null,
                 type: "one_time",
-            });
+            }, { merge: true });
         } 
         
         if (chosenPackage.type === "subscription") {
@@ -141,11 +141,12 @@ export async function POST(req: NextRequest) {
             const userDoc = await userRef.get();
             const userData = userDoc.data() as UserProfile | undefined;
 
-            await userRef.update({
+            await userRef.set({
                 role: "business+",
                 businessPlusExpiresAt: expiryDate.toISOString(),
                 businessplus: true,
-            });
+                lastUpdatedAt: now.toISOString(),
+            }, { merge: true });
 
             await dbTransactionRef.set({
                 businessId: null,
