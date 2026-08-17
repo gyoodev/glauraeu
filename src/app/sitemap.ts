@@ -5,6 +5,33 @@ import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
 const baseUrl = 'https://glowy.bg'; 
 
+function toSafeISOString(value: any): string {
+  if (!value) return new Date().toISOString();
+  if (typeof value === 'string') {
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  if (value instanceof Date) {
+    return isNaN(value.getTime()) ? new Date().toISOString() : value.toISOString();
+  }
+  if (typeof value.toDate === 'function') {
+    try {
+      const d = value.toDate();
+      return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+    } catch {
+      return new Date().toISOString();
+    }
+  }
+  if (typeof value._seconds === 'number') {
+    return new Date(value._seconds * 1000).toISOString();
+  }
+  if (typeof value.seconds === 'number') {
+    return new Date(value.seconds * 1000).toISOString();
+  }
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Define static pages
   const staticRoutes = [
@@ -58,7 +85,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     
     return {
       url: `${baseUrl}/salons/${slug}`,
-      lastModified: new Date(salonData.lastUpdatedAt || salonData.createdAt || new Date()).toISOString(),
+      lastModified: toSafeISOString(salonData.lastUpdatedAt || salonData.createdAt),
       changeFrequency: 'weekly' as 'weekly',
       priority: 0.9,
     };

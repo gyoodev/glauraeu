@@ -5,6 +5,33 @@ import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 
 const baseUrl = 'https://glowy.bg';
 
+function toSafeISOString(value: any): string {
+  if (!value) return new Date().toISOString();
+  if (typeof value === 'string') {
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  if (value instanceof Date) {
+    return isNaN(value.getTime()) ? new Date().toISOString() : value.toISOString();
+  }
+  if (typeof value.toDate === 'function') {
+    try {
+      const d = value.toDate();
+      return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+    } catch {
+      return new Date().toISOString();
+    }
+  }
+  if (typeof value._seconds === 'number') {
+    return new Date(value._seconds * 1000).toISOString();
+  }
+  if (typeof value.seconds === 'number') {
+    return new Date(value.seconds * 1000).toISOString();
+  }
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
 const generateSitemap = async (): Promise<string> => {
   let sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n`;
   sitemap += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
@@ -55,7 +82,7 @@ const generateSitemap = async (): Promise<string> => {
     sitemap += `
       <url>
         <loc>${baseUrl}/salons/${slug}</loc>
-        <lastmod>${new Date(salon.lastUpdatedAt || salon.createdAt || Date.now()).toISOString()}</lastmod>
+        <lastmod>${toSafeISOString(salon.lastUpdatedAt || salon.createdAt)}</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.9</priority>
       </url>

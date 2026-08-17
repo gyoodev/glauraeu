@@ -13,12 +13,25 @@ import type {
   Payment,
 } from '@/types';
 
-function timestampToISOString(value: Timestamp | string | undefined | Date): string {
+function timestampToISOString(value: any): string {
   if (!value) return new Date().toISOString(); 
-  if (typeof value === 'string') return value; 
-  if (value instanceof Date) return value.toISOString(); 
-  if (value instanceof Timestamp) return value.toDate().toISOString(); 
-  return new Date().toISOString();
+  if (typeof value === 'string') {
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? value : d.toISOString();
+  }
+  if (value instanceof Date) return isNaN(value.getTime()) ? new Date().toISOString() : value.toISOString(); 
+  if (typeof value.toDate === 'function') {
+    try {
+      const d = value.toDate();
+      return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+    } catch {
+      return new Date().toISOString();
+    }
+  }
+  if (typeof value._seconds === 'number') return new Date(value._seconds * 1000).toISOString();
+  if (typeof value.seconds === 'number') return new Date(value.seconds * 1000).toISOString();
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
 // -------------------- Booking --------------------
