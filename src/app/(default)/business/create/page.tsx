@@ -6,6 +6,7 @@ import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -297,20 +298,46 @@ export default function CreateBusinessPage() {
   };
 
   return (
-    <div className="container mx-auto py-10 px-6">
-      <Card className="w-full max-w-3xl mx-auto shadow-xl">
-        <CardHeader>
-          <CardTitle className="text-3xl font-bold flex items-center">
-            <Building className="mr-3 h-8 w-8 text-primary" />
-            Създаване на Нов Бизнес (Салон)
-          </CardTitle>
-          <CardDescription>Попълнете информацията по-долу, за да регистрирате Вашия салон в платформата. Салонът ще бъде видим след одобрение от администратор.</CardDescription>
-        </CardHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <CardContent className="space-y-6">
-              <Progress value={(currentStep / totalSteps) * 100} className="mb-1 w-full h-2" />
-              <p className="text-center text-xs text-muted-foreground mb-6">Стъпка {currentStep} от {totalSteps}</p>
+    <div className="min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Ambient background glow */}
+      <div className="absolute top-10 left-10 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="absolute top-60 right-10 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
+
+      <div className="container mx-auto max-w-3xl space-y-8">
+        {/* Header */}
+        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card/85 backdrop-blur-xl p-6 sm:p-8 rounded-3xl border border-border/70 shadow-xl">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Button asChild variant="ghost" size="sm" className="rounded-xl px-2 text-muted-foreground hover:text-foreground">
+                <Link href="/business/manage">
+                  <ArrowLeft className="h-4 w-4 mr-1" /> Бизнеси
+                </Link>
+              </Button>
+              <span className="text-muted-foreground">/</span>
+              <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
+                Нов салон
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+              Създаване на <span className="bg-gradient-to-r from-purple-600 via-primary to-indigo-600 bg-clip-text text-transparent">Нов Бизнес</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Попълнете информацията, за да регистрирате Вашия салон в платформата Glaura.
+            </p>
+          </div>
+        </header>
+
+        <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+              <CardContent className="p-6 sm:p-8 space-y-6">
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center text-xs font-bold text-muted-foreground">
+                    <span>{currentStep === 1 ? '1. Основна информация' : '2. Описание & AI Генерация'}</span>
+                    <span className="text-primary font-extrabold">{currentStep} / {totalSteps}</span>
+                  </div>
+                  <Progress value={(currentStep / totalSteps) * 100} className="h-2 rounded-full" />
+                </div>
 
               {currentStep === 1 && (
                 <motion.div key="step1" initial="hidden" animate="visible" exit="exit" variants={stepMotionVariants} className="space-y-6">
@@ -603,20 +630,25 @@ export default function CreateBusinessPage() {
                 </motion.div>
               )}
             </CardContent>
-            <CardFooter className="flex justify-between pt-6 border-t">
+            <CardFooter className="flex justify-between items-center p-6 sm:p-8 pt-4 border-t border-border/40 bg-muted/20">
               {currentStep > 1 && (
-                <Button type="button" variant="outline" onClick={prevStep} disabled={form.formState.isSubmitting || isAiGenerating}>
+                <Button type="button" variant="outline" onClick={prevStep} disabled={form.formState.isSubmitting || isAiGenerating} className="rounded-xl font-bold h-11 px-5">
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   Предишна
                 </Button>
               )}
               {currentStep < totalSteps && (
-                <Button type="button" onClick={nextStep} disabled={form.formState.isSubmitting || isAiGenerating} className={currentStep === 1 ? 'ml-auto' : ''}>
-                  Следваща <ArrowRight className="ml-2 h-4 w-4" />
+                <Button type="button" onClick={nextStep} disabled={form.formState.isSubmitting || isAiGenerating} className={`rounded-xl font-bold h-11 px-6 ${currentStep === 1 ? 'ml-auto' : ''}`}>
+                  Следваща стъпка <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               )}
               {currentStep === totalSteps && (
-                <Button type="submit" className="w-full md:w-auto text-lg py-3 ml-auto" disabled={form.formState.isSubmitting || isAiGenerating}>
+                <Button 
+                  type="submit" 
+                  className="w-full sm:w-auto text-base font-bold py-6 px-10 rounded-2xl shadow-xl shadow-primary/25 hover:shadow-primary/40 bg-gradient-to-r from-primary to-indigo-600 ml-auto transition-all" 
+                  disabled={form.formState.isSubmitting || isAiGenerating}
+                >
+                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Sparkles className="mr-2 h-5 w-5" />}
                   {form.formState.isSubmitting ? 'Изпращане за одобрение...' : 'Изпрати за Одобрение'}
                 </Button>
               )}
@@ -625,5 +657,6 @@ export default function CreateBusinessPage() {
         </Form>
       </Card>
     </div>
+  </div>
   );
 }

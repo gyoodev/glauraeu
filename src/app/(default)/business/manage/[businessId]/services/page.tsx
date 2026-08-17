@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -24,10 +23,11 @@ import { auth } from '@/lib/firebase';
 import { mockServices as predefinedServices, SERVICE_CATEGORIES } from '@/lib/mock-data';
 import type { Service, Salon } from '@/types';
 import { mapSalon } from '@/utils/mappers';
-import { AlertTriangle, ArrowLeft, Loader2, PlusCircle, Scissors, Trash2, Edit } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Loader2, PlusCircle, Scissors, Trash2, Edit, Clock, Tag, Sparkles, Check, Euro } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { formatPrice } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogClose, DialogFooter } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 
 const serviceSchema = z.object({
   id: z.string(),
@@ -35,10 +35,10 @@ const serviceSchema = z.object({
   description: z.string().optional(),
   price: z.coerce.number({ invalid_type_error: "Цената трябва да е число." }).min(0, "Цената не може да бъде отрицателна."),
   duration: z.coerce.number({ invalid_type_error: "Продължителността трябва да е число." }).min(5, "Продължителността трябва да е поне 5 минути."),
-  category: z.string(), // Keep category
+  category: z.string(),
 });
 
-const manualServiceSchema = serviceSchema.omit({ id: true }); // Omit only id for manual creation
+const manualServiceSchema = serviceSchema.omit({ id: true });
 
 type ManualServiceFormValues = z.infer<typeof manualServiceSchema>;
 type EditServiceFormValues = z.infer<typeof serviceSchema>;
@@ -138,7 +138,7 @@ export default function ServicesManagementPage() {
       toast({ title: 'Успех', description: 'Списъкът с услуги е актуализиран.' });
     } catch (err: any) {
       console.error("Error updating services:", err);
-      toast({ title: 'Грешка', description: `Неуспешна актуализация на услугите: ${err.message}`, variant: 'destructive' });
+      toast({ title: 'Грешка', description: `Неуспешна актуализация: ${err.message}`, variant: 'destructive' });
     } finally {
       setIsSubmitting(false);
     }
@@ -203,193 +203,334 @@ export default function ServicesManagementPage() {
   }, []);
 
   if (isLoading) {
-    return <div className="container mx-auto px-4 py-8"><Loader2 className="h-8 w-8 animate-spin" /> Зареждане...</div>;
-  }
-
-  if (error) {
     return (
-      <div className="container mx-auto py-10 px-6 text-center">
-        <AlertTriangle className="mx-auto h-12 w-12 text-destructive mb-4" />
-        <h2 className="text-2xl font-semibold text-destructive mb-2">Грешка</h2>
-        <p className="text-muted-foreground mb-6">{error}</p>
-        <Button onClick={() => router.push('/business/manage')}>Обратно към управление на бизнеси</Button>
+      <div className="min-h-screen py-10 px-4 sm:px-6 max-w-7xl mx-auto space-y-6">
+        <Skeleton className="h-10 w-1/3 rounded-2xl" />
+        <Skeleton className="h-6 w-1/2 rounded-xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <Skeleton className="h-96 rounded-3xl" />
+          <Skeleton className="lg:col-span-2 h-96 rounded-3xl" />
+        </div>
       </div>
     );
   }
 
-  if (!salon) return null;
+  if (error || !salon) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
+        <Card className="rounded-3xl border border-destructive/30 bg-destructive/5 p-8 space-y-4">
+          <AlertTriangle className="mx-auto h-12 w-12 text-destructive" />
+          <h2 className="text-xl font-bold">{error || 'Нямате достъп'}</h2>
+          <Button asChild className="rounded-xl font-bold">
+            <Link href="/business/manage">Обратно към управление</Link>
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <>
-    <div className="container mx-auto px-4 py-8">
-      <Button variant="outline" size="sm" asChild className="mb-4">
-        <Link href="/business/manage"><ArrowLeft className="mr-2 h-4 w-4" />Назад към управление</Link>
-      </Button>
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold mb-1">Управление на услуги</h1>
-        <p className="text-muted-foreground">Добавяне, премахване и редактиране на услугите за салон "{salon.name}".</p>
-      </header>
+      <div className="min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+        {/* Ambient background glow */}
+        <div className="absolute top-10 left-10 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10" />
+        <div className="absolute top-60 right-10 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left side for adding services */}
-        <div className="lg:col-span-1 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Бързо добавяне</CardTitle>
-              <CardDescription>Добавете услуга от предварително подготвен списък.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-end gap-2">
-                <div className="flex-grow">
-                  <Label htmlFor="predefined-service">Изберете услуга</Label>
-                  <Select value={selectedPredefinedServiceId} onValueChange={setSelectedPredefinedServiceId}>
-                    <SelectTrigger id="predefined-service"><SelectValue placeholder="Изберете услуга..." /></SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(categorizedPredefinedServices).map(([category, services]) => (
-                        <SelectGroup key={category}>
-                          <SelectLabel>{category}</SelectLabel>
-                          {services.map(service => (
-                            <SelectItem key={service.id} value={service.id}>{service.name}</SelectItem>
-                          ))}
-                        </SelectGroup>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button onClick={handleQuickAddService} disabled={!selectedPredefinedServiceId || isSubmitting} size="icon"><PlusCircle className="h-5 w-5" /></Button>
+        <div className="container mx-auto max-w-7xl space-y-8">
+          {/* Header */}
+          <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-card/85 backdrop-blur-xl p-6 sm:p-8 rounded-3xl border border-border/70 shadow-xl">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <Button asChild variant="ghost" size="sm" className="rounded-xl px-2 text-muted-foreground hover:text-foreground">
+                  <Link href="/business/manage">
+                    <ArrowLeft className="h-4 w-4 mr-1" /> Бизнеси
+                  </Link>
+                </Button>
+                <span className="text-muted-foreground">/</span>
+                <Badge variant="outline" className="text-xs font-bold rounded-full bg-primary/10 text-primary border-primary/20">
+                  Ценоразпис
+                </Badge>
               </div>
-            </CardContent>
-          </Card>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+                Управление на услуги: <span className="bg-gradient-to-r from-purple-600 via-primary to-indigo-600 bg-clip-text text-transparent">{salon.name}</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Добавяйте процедури, определяйте цени в лв./EUR и задавайте времетраене.
+              </p>
+            </div>
 
-          <Card>
-            <Form {...manualForm}>
-              <form onSubmit={manualForm.handleSubmit(onManualSubmit)}>
-                <CardHeader>
-                  <CardTitle>Ръчно добавяне</CardTitle>
-                  <CardDescription>Създайте нова, персонализирана услуга.</CardDescription>
+            <Badge variant="secondary" className="px-4 py-2 rounded-2xl font-bold text-xs sm:text-sm">
+              Активни услуги: {salon.services?.length || 0}
+            </Badge>
+          </header>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+            {/* Left side: Add Service Forms */}
+            <div className="lg:col-span-1 space-y-6">
+              {/* Quick Add Predefined */}
+              <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+                <CardHeader className="pb-3 border-b border-border/40 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent">
+                  <CardTitle className="text-base font-extrabold flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-primary" /> Бързо добавяне
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Изберете готова процедура от списъка с препоръчани услуги.
+                  </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <FormField control={manualForm.control} name="name" render={({ field }) => (<FormItem><FormLabel>Име на услугата</FormLabel><FormControl><Input placeholder="напр. Терапия за коса" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                  <FormField control={manualForm.control} name="description" render={({ field }) => (<FormItem><FormLabel>Описание (по избор)</FormLabel><FormControl><Textarea placeholder="Кратко описание..." {...field} /></FormControl><FormMessage /></FormItem>)} />
-                  <div className="grid grid-cols-2 gap-4">
-                     <FormField control={manualForm.control} name="price" render={({ field }) => (<FormItem><FormLabel>Цена (лв.)</FormLabel><FormControl><Input type="number" placeholder="50" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                     <FormField control={manualForm.control} name="duration" render={({ field }) => (<FormItem><FormLabel>Продълж. (мин.)</FormLabel><FormControl><Input type="number" placeholder="60" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                <CardContent className="p-6 space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="predefined-service" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Изберете услуга
+                    </Label>
+                    <Select value={selectedPredefinedServiceId} onValueChange={setSelectedPredefinedServiceId}>
+                      <SelectTrigger id="predefined-service" className="rounded-xl h-11 text-xs sm:text-sm bg-muted/30 border-border/70">
+                        <SelectValue placeholder="Изберете услуга..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl max-h-72">
+                        {Object.entries(categorizedPredefinedServices).map(([category, services]) => (
+                          <SelectGroup key={category}>
+                            <SelectLabel className="font-bold text-primary px-2 py-1">{category}</SelectLabel>
+                            {services.map(service => (
+                              <SelectItem key={service.id} value={service.id} className="rounded-lg text-xs">
+                                {service.name} ({formatPrice(service.price)})
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <FormField control={manualForm.control} name="category" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Категория</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Изберете категория" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {SERVICE_CATEGORIES.map(cat => (
-                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
+                  <Button 
+                    onClick={handleQuickAddService} 
+                    disabled={!selectedPredefinedServiceId || isSubmitting} 
+                    className="w-full rounded-2xl font-bold h-11 shadow-md hover:shadow-lg transition-all"
+                  >
+                    <PlusCircle className="h-4 w-4 mr-2" /> Добави готова услуга
+                  </Button>
                 </CardContent>
-                <CardFooter>
-                  <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Добави услуга</Button>
-                </CardFooter>
-              </form>
-            </Form>
-          </Card>
-        </div>
+              </Card>
 
-        {/* Right side for listing services */}
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center"><Scissors className="mr-2 h-5 w-5 text-primary" />Списък с услуги ({salon.services?.length || 0})</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {salon.services && salon.services.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Име</TableHead>
-                        <TableHead>Цена</TableHead>
-                        <TableHead>Продълж.</TableHead>
-                        <TableHead className="text-right">Действия</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {salon.services.map(service => (
-                        <TableRow key={service.id}>
-                          <TableCell className="font-medium">
-                            {service.name}
-                            {service.description && <p className="text-xs text-muted-foreground">{service.description}</p>}
-                          </TableCell>
-                          <TableCell>{formatPrice(service.price)}</TableCell>
-                          <TableCell>{service.duration} мин.</TableCell>
-                          <TableCell className="text-right space-x-2">
-                            <Button variant="outline" size="icon" onClick={() => handleEditService(service)} disabled={isSubmitting} title="Редактирай услугата"><Edit className="h-4 w-4" /></Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleDeleteService(service.id)} disabled={isSubmitting} title="Изтрий услугата"><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="text-center text-muted-foreground py-8">Все още няма добавени услуги за този салон.</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
-    
-    {/* Edit Service Dialog */}
-    <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Редактиране на услуга</DialogTitle>
-                <DialogDescription>Променете детайлите за "{editingService?.name}" и запазете промените.</DialogDescription>
-            </DialogHeader>
-            {editingService && (
-                <Form {...editForm}>
-                    <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4 py-4">
-                        <FormField control={editForm.control} name="name" render={({ field }) => (<FormItem><FormLabel>Име на услугата</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={editForm.control} name="description" render={({ field }) => (<FormItem><FormLabel>Описание</FormLabel><FormControl><Textarea {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField control={editForm.control} name="price" render={({ field }) => (<FormItem><FormLabel>Цена (лв.)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                            <FormField control={editForm.control} name="duration" render={({ field }) => (<FormItem><FormLabel>Продължителност (мин.)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        </div>
-                        <FormField control={editForm.control} name="category" render={({ field }) => (
+              {/* Manual Custom Service */}
+              <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+                <Form {...manualForm}>
+                  <form onSubmit={manualForm.handleSubmit(onManualSubmit)}>
+                    <CardHeader className="pb-3 border-b border-border/40 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent">
+                      <CardTitle className="text-base font-extrabold flex items-center gap-2">
+                        <Scissors className="h-4 w-4 text-primary" /> Персонализирана услуга
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        Въведете собствено име, цена и продължителност.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6 space-y-4">
+                      <FormField control={manualForm.control} name="name" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Име на услугата</FormLabel>
+                          <FormControl><Input placeholder="напр. Балеаж + Терапия с Kerastase" {...field} className="rounded-xl h-10 bg-muted/30 border-border/70 text-xs sm:text-sm" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                      <FormField control={manualForm.control} name="description" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Описание (по избор)</FormLabel>
+                          <FormControl><Textarea placeholder="Кратко представяне на процедурата..." {...field} className="rounded-xl bg-muted/30 border-border/70 text-xs sm:text-sm min-h-[70px]" /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                      <div className="grid grid-cols-2 gap-3">
+                        <FormField control={manualForm.control} name="price" render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Категория</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Изберете категория" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {SERVICE_CATEGORIES.map(cat => (
-                                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Цена (лв.)</FormLabel>
+                            <FormControl><Input type="number" placeholder="50" {...field} className="rounded-xl h-10 bg-muted/30 border-border/70 text-xs sm:text-sm" /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )} />
-                        <DialogFooter>
-                            <Button type="button" variant="ghost" onClick={() => setIsEditModalOpen(false)}>Отказ</Button>
-                            <Button type="submit" disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Запази промените</Button>
-                        </DialogFooter>
-                    </form>
+                        <FormField control={manualForm.control} name="duration" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Време (мин.)</FormLabel>
+                            <FormControl><Input type="number" placeholder="60" {...field} className="rounded-xl h-10 bg-muted/30 border-border/70 text-xs sm:text-sm" /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </div>
+                      <FormField control={manualForm.control} name="category" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Категория</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="rounded-xl h-10 bg-muted/30 border-border/70 text-xs sm:text-sm">
+                                <SelectValue placeholder="Изберете категория" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent className="rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl">
+                              {SERVICE_CATEGORIES.map(cat => (
+                                <SelectItem key={cat} value={cat} className="rounded-lg text-xs">{cat}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
+                    </CardContent>
+                    <CardFooter className="p-6 pt-0">
+                      <Button type="submit" disabled={isSubmitting} className="w-full rounded-2xl font-bold h-11 shadow-md hover:shadow-lg transition-all">
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Запази нова услуга
+                      </Button>
+                    </CardFooter>
+                  </form>
                 </Form>
-            )}
+              </Card>
+            </div>
+
+            {/* Right side: Active Services List */}
+            <div className="lg:col-span-2 space-y-6">
+              <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+                <CardHeader className="pb-4 border-b border-border/40 flex flex-row items-center justify-between px-6 pt-6">
+                  <CardTitle className="text-lg font-extrabold flex items-center gap-2">
+                    <Scissors className="h-5 w-5 text-primary" />
+                    Ценоразпис ({salon.services?.length || 0})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6">
+                  {salon.services && salon.services.length > 0 ? (
+                    <div className="space-y-3">
+                      {salon.services.map(service => (
+                        <div key={service.id} className="p-4 sm:p-5 rounded-2xl bg-muted/20 hover:bg-muted/40 border border-border/50 hover:border-primary/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-extrabold text-foreground text-base">{service.name}</h4>
+                              <Badge variant="outline" className="text-[10px] font-bold rounded-md bg-muted/60 px-2 py-0.5 border-border/60">
+                                {service.category || 'Други'}
+                              </Badge>
+                            </div>
+                            {service.description && (
+                              <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{service.description}</p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
+                            <div className="text-right">
+                              <p className="text-base sm:text-lg font-black text-primary">{formatPrice(service.price)}</p>
+                              <p className="text-[11px] text-muted-foreground font-semibold flex items-center justify-end gap-1">
+                                <Clock className="h-3 w-3" /> {service.duration} мин.
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-1 pl-2 border-l border-border/40">
+                              <Button 
+                                variant="outline" 
+                                size="icon" 
+                                onClick={() => handleEditService(service)} 
+                                disabled={isSubmitting} 
+                                className="rounded-xl h-8 w-8 hover:bg-primary/10 hover:text-primary"
+                                title="Редактирай"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                onClick={() => handleDeleteService(service.id)} 
+                                disabled={isSubmitting} 
+                                className="rounded-xl h-8 w-8 text-destructive hover:bg-destructive/10"
+                                title="Изтрий"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-16 space-y-3">
+                      <Scissors className="h-12 w-12 text-muted-foreground mx-auto" />
+                      <p className="text-sm font-semibold text-muted-foreground">Все още няма добавени услуги за този салон.</p>
+                      <p className="text-xs text-muted-foreground">Използвайте панела вляво, за да добавите първата си услуга.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      {/* Edit Service Modal */}
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent className="rounded-3xl p-6 sm:p-8 max-w-md bg-card/95 backdrop-blur-xl border-border/70 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-extrabold tracking-tight text-foreground">
+              Редактиране на услуга
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Променете детайлите за "{editingService?.name}" и запазете промените.
+            </DialogDescription>
+          </DialogHeader>
+          {editingService && (
+            <Form {...editForm}>
+              <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4 py-2">
+                <FormField control={editForm.control} name="name" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Име на услугата</FormLabel>
+                    <FormControl><Input {...field} className="rounded-xl bg-muted/30 border-border/70 text-xs sm:text-sm" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={editForm.control} name="description" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Описание</FormLabel>
+                    <FormControl><Textarea {...field} className="rounded-xl bg-muted/30 border-border/70 text-xs sm:text-sm min-h-[70px]" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField control={editForm.control} name="price" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Цена (лв.)</FormLabel>
+                      <FormControl><Input type="number" {...field} className="rounded-xl bg-muted/30 border-border/70 text-xs sm:text-sm" /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={editForm.control} name="duration" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Време (мин.)</FormLabel>
+                      <FormControl><Input type="number" {...field} className="rounded-xl bg-muted/30 border-border/70 text-xs sm:text-sm" /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+                <FormField control={editForm.control} name="category" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Категория</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="rounded-xl bg-muted/30 border-border/70 text-xs sm:text-sm">
+                          <SelectValue placeholder="Изберете категория" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent className="rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl">
+                        {SERVICE_CATEGORIES.map(cat => (
+                          <SelectItem key={cat} value={cat} className="rounded-lg text-xs">{cat}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <DialogFooter className="pt-4 flex gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setIsEditModalOpen(false)} className="rounded-xl font-bold">Отказ</Button>
+                  <Button type="submit" disabled={isSubmitting} className="rounded-xl font-bold shadow-md">
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Запази промените
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          )}
         </DialogContent>
-    </Dialog>
+      </Dialog>
     </>
   );
 }

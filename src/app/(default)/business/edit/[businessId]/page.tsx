@@ -12,8 +12,9 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import Link from 'next/link';
 import Image from 'next/image';
-import { ImagePlus, Trash2, Edit, Clock, ChevronsUpDown, Check, FileText, Loader2, MapPin, UploadCloud, Video } from 'lucide-react';
+import { ImagePlus, Trash2, Edit, Clock, ChevronsUpDown, Check, FileText, Loader2, MapPin, UploadCloud, Video, ArrowLeft, Save } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { bulgarianRegionsAndCities, bulgarianCitiesWithNeighborhoods } from '@/lib/mock-data';
@@ -413,31 +414,51 @@ export default function EditBusinessPage() {
   if (!business) return null;
 
   return (
-    <>
-    <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
-      <Card className="max-w-4xl mx-auto shadow-xl">
-        <CardHeader>
-          <CardTitle className="text-3xl font-bold flex items-center">
-            <Edit className="mr-3 h-8 w-8 text-primary" />
-            Редактирай Салон: {form.watch('name') || business.name}
-          </CardTitle>
-          <CardDescription>Актуализирайте информацията, снимките, услугите и наличността за Вашия салон.</CardDescription>
- </CardHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Tabs defaultValue="details" className="w-full">
-           <TabsList className="inline-flex h-auto w-full flex-wrap items-center justify-center rounded-lg bg-muted p-1.5 text-muted-foreground mb-6 gap-1.5">
-              <TabsTrigger value="details" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
-                  <FileText className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                  Детайли
-              </TabsTrigger>
-              <TabsTrigger value="workingHours" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg">
-                  <Clock className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                  Работно Време
-              </TabsTrigger>
-            </TabsList>
-            <CardContent className="space-y-8">
-              <div className="flex-1 min-w-0">
-                <TabsContent value="details" className="mt-0 space-y-8 bg-card p-4 sm:p-6 rounded-lg shadow-md">
+    <div className="min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Ambient background glow */}
+      <div className="absolute top-10 left-10 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="absolute top-60 right-10 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
+
+      <div className="container mx-auto max-w-5xl space-y-8">
+        {/* Header */}
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-card/85 backdrop-blur-xl p-6 sm:p-8 rounded-3xl border border-border/70 shadow-xl">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Button asChild variant="ghost" size="sm" className="rounded-xl px-2 text-muted-foreground hover:text-foreground">
+                <Link href="/business/manage">
+                  <ArrowLeft className="h-4 w-4 mr-1" /> Бизнеси
+                </Link>
+              </Button>
+              <span className="text-muted-foreground">/</span>
+              <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
+                Редакция
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+              Редакция: <span className="bg-gradient-to-r from-purple-600 via-primary to-indigo-600 bg-clip-text text-transparent">{form.watch('name') || business.name}</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Актуализирайте информацията, снимките, галерията и работното време на салона.
+            </p>
+          </div>
+        </header>
+
+        <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <Tabs defaultValue="details" className="w-full">
+              <div className="p-6 sm:p-8 pb-0">
+                <TabsList className="grid w-full grid-cols-2 p-1.5 rounded-2xl bg-muted/40 border border-border/60 max-w-md mx-auto">
+                  <TabsTrigger value="details" className="rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 data-[state=active]:bg-background data-[state=active]:shadow-md">
+                    <FileText className="h-4 w-4 text-primary" /> Детайли & Галерия
+                  </TabsTrigger>
+                  <TabsTrigger value="workingHours" className="rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 data-[state=active]:bg-background data-[state=active]:shadow-md">
+                    <Clock className="h-4 w-4 text-primary" /> Работно Време
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <CardContent className="p-6 sm:p-8 space-y-8">
+                <TabsContent value="details" className="mt-0 space-y-8">
                   <section>
                     <h3 className="text-xl font-semibold mb-4 border-b pb-2">Основна Информация</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -808,18 +829,21 @@ export default function EditBusinessPage() {
                     </div>
                   ))}
                 </TabsContent>
-              </div>
             </CardContent>
           </Tabs>
-          <CardFooter className="border-t pt-6">
-            <Button type="submit" className="w-full md:w-auto text-lg py-3" disabled={saving || loading || form.formState.isSubmitting || isUploadingHero || isUploadingGallery}>
-              {saving || form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+          <CardFooter className="border-t border-border/40 p-6 sm:p-8 flex justify-end">
+            <Button 
+              type="submit" 
+              className="w-full sm:w-auto text-base font-bold py-6 px-10 rounded-2xl shadow-xl shadow-primary/25 hover:shadow-primary/40 bg-gradient-to-r from-primary to-indigo-600 transition-all" 
+              disabled={saving || loading || form.formState.isSubmitting || isUploadingHero || isUploadingGallery}
+            >
+              {saving || form.formState.isSubmitting ? <Loader2 className="mr-2 h-5 w-5 animate-spin"/> : <Save className="mr-2 h-5 w-5" />}
               {saving || form.formState.isSubmitting ? 'Запазване...' : 'Запази Промените'}
             </Button>
           </CardFooter>
         </form>
       </Card>
     </div>
-    </>
+  </div>
   );
 }
