@@ -97,6 +97,11 @@ export function mapUserProfile(raw: any, idOverride?: string): UserProfile {
     lastUpdatedAt: raw.lastUpdatedAt ? timestampToISOString(raw.lastUpdatedAt) : undefined,
     deactivationRequested: raw.deactivationRequested ?? false,
     dailyCheckIns: raw.dailyCheckIns || [],
+    stripeCustomerId: raw.stripeCustomerId || undefined,
+    businessPlusExpiresAt: raw.businessPlusExpiresAt ? timestampToISOString(raw.businessPlusExpiresAt) : undefined,
+    businessPlusActivatedAt: raw.businessPlusActivatedAt ? timestampToISOString(raw.businessPlusActivatedAt) : undefined,
+    businessPlusPackageId: raw.businessPlusPackageId || undefined,
+    businessplus: raw.businessplus ?? (raw.role === 'business+' ? true : false),
   };
 }
 
@@ -207,6 +212,8 @@ export function mapPayment(raw: any, id?: string): Payment {
     id: id || raw.id || '',
     businessId: raw.businessId || undefined,
     businessName: raw.businessName || raw.ownerName || undefined,
+    ownerName: raw.ownerName || undefined,
+    ownerEmail: raw.ownerEmail || undefined,
     promotionId: raw.promotionId || '',
     promotionDetails: raw.promotionDetails || '',
     amount: typeof raw.amount === 'number' ? raw.amount : 0,

@@ -5,6 +5,8 @@ export interface Payment {
   id: string;
   businessId?: string;
   businessName?: string;
+  ownerName?: string;
+  ownerEmail?: string;
   promotionId: string;
   promotionDetails: string;
   amount: number;
@@ -14,5 +16,5 @@ export interface Payment {
   transactionId?: string;
   type?: 'one_time' | 'subscription';
   userId: string;
-  paymentMethod: 'stripe' | 'paypal' | 'other';
+  paymentMethod: 'stripe' | 'paypal' | 'other' | 'admin_grant';
 }
