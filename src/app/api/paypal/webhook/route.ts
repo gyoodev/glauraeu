@@ -3,24 +3,11 @@ import { adminDb } from "@/lib/firebaseAdmin";
 import { Timestamp as AdminTimestamp, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import type { Promotion, UserProfile } from "@/types";
 import { addDays } from "date-fns";
-import { Client, Environment, OrdersController } from "@paypal/paypal-server-sdk";
+import { getDynamicOrdersController } from "@/lib/paypal";
+
 
 const webhookId = process.env.PAYPAL_WEBHOOK_ID?.trim();
-const clientId = (process.env.PAYPAL_CLIENT_ID || process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID)?.trim();
-const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim();
-const paypalMode = (process.env.PAYPAL_ENVIRONMENT || "sandbox").trim().toLowerCase();
 
-const getClient = () => {
-    if (!clientId || !clientSecret) throw new Error("PayPal credentials missing");
-    return new Client({
-        clientCredentialsAuthCredentials: {
-            oAuthClientId: clientId,
-            oAuthClientSecret: clientSecret,
-        },
-        timeout: 0,
-        environment: paypalMode === "live" ? Environment.Production : Environment.Sandbox,
-    });
-};
 
 async function getSubscriptionPrices() {
     if (!adminDb) return { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
@@ -84,8 +71,7 @@ export async function POST(req: NextRequest) {
 
         let captureId = transactionId;
         try {
-            const client = getClient();
-            const ordersController = new OrdersController(client);
+            const { ordersController } = await getDynamicOrdersController();
             const { result } = await ordersController.captureOrder({
                 id: transactionId,
                 prefer: "return=representation",

@@ -40,7 +40,11 @@ export default function PromoteBusinessPage() {
   const [paypalClientId, setPaypalClientId] = useState<string | null>(null);
   const [prices, setPrices] = useState<{ silver: number; gold: number; diamond: number }>({ silver: 5, gold: 15, diamond: 35 });
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [showFailDialog, setShowFailDialog] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successPaymentId, setSuccessPaymentId] = useState<string | null>(null);
+  const [successPackageName, setSuccessPackageName] = useState<string | null>(null);
+  const [successAmount, setSuccessAmount] = useState<number | null>(null);
 
   useEffect(() => {
       fetch('/api/paypal/config')
@@ -308,7 +312,8 @@ export default function PromoteBusinessPage() {
                                             return orderData.orderID;
                                         } catch (apiError: any) {
                                             console.error("Error creating PayPal order via API:", apiError);
-                                            toast({ title: "Грешка при PayPal", description: apiError.message || "Неуспешно създаване на поръчка. Моля, опитайте отново.", variant: "destructive" });
+                                            setErrorMessage(apiError.message || "Неуспешно създаване на поръчка. Моля, опитайте отново.");
+                                            setShowFailDialog(true);
                                             setIsProcessing(null);
                                             return Promise.reject(apiError);
                                         }
@@ -326,25 +331,27 @@ export default function PromoteBusinessPage() {
                                             });
                                             const captureData = await res.json();
                                             if (!captureData.success) {
-                                                throw new Error(captureData.message || 'Възникна грешка при потвърждаване.');
+                                                throw new Error(captureData.message || 'Възникна грешка при потвърждаване на плащането.');
                                             }
-                                            toast({
-                                                title: "Успешено плащане",
-                                                description: "Промоцията беше активирана успешно!",
-                                            });
                                             setSuccessPaymentId(data.orderID);
+                                            setSuccessPackageName(pkg.name);
+                                            setSuccessAmount(pkg.price);
                                             setShowSuccessDialog(true);
-                                            // router.push('/business/manage'); // Removed redirect to show dialog
+                                            if (currentUser) {
+                                              fetchSalonData(currentUser.uid);
+                                            }
                                         } catch (err: any) {
                                             console.error("Capture Error:", err);
-                                            toast({ title: "Грешка", description: err.message, variant: "destructive" });
+                                            setErrorMessage(err.message || 'Възникна грешка при финализиране на плащането.');
+                                            setShowFailDialog(true);
                                         } finally {
                                             setIsProcessing(null);
                                         }
                                     }}
                                     onError={(err) => {
                                         console.error("PayPal Buttons Error:", err);
-                                        toast({ title: "Грешка при PayPal", description: "Възникна грешка с PayPal. Моля, опитайте отново или изберете друг метод.", variant: "destructive" });
+                                        setErrorMessage("Възникна грешка с PayPal шлюза. Моля, опитайте отново.");
+                                        setShowFailDialog(true);
                                         setIsProcessing(null);
                                     }}
                                     onCancel={() => {
@@ -377,6 +384,7 @@ export default function PromoteBusinessPage() {
           </>
         )}
 
+        {/* Success Dialog */}
         <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
@@ -385,22 +393,60 @@ export default function PromoteBusinessPage() {
                 Плащането е успешно!
               </DialogTitle>
               <DialogDescription>
-                Промоцията за Вашия салон беше активирана успешно. Вашият обект вече ще се появява на по-челни позиции.
+                Промоцията за Вашия салон беше активирана успешно. Обектът Ви ще се показва на челни позиции.
               </DialogDescription>
             </DialogHeader>
             <div className="bg-muted p-4 rounded-lg space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">ID на плащане:</span>
-                <span className="font-mono font-medium">{successPaymentId}</span>
+                <span className="text-muted-foreground">Пакет:</span>
+                <span className="font-semibold">{successPackageName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Платена сума:</span>
+                <span className="font-semibold text-primary">{successAmount?.toFixed(2)} EUR</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">ID на трансакция:</span>
+                <span className="font-mono font-medium text-xs">{successPaymentId}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Статус:</span>
                 <Badge className="bg-green-500">Активен</Badge>
               </div>
             </div>
-            <DialogFooter>
-              <Button onClick={() => router.push('/business/manage')} className="w-full">
+            <DialogFooter className="flex flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={() => router.push(`/salons/${businessId}`)} className="w-full sm:w-auto">
+                Преглед на салона
+              </Button>
+              <Button onClick={() => router.push('/business/manage')} className="w-full sm:w-auto">
                 Към управление на бизнеси
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Failure Dialog */}
+        <Dialog open={showFailDialog} onOpenChange={setShowFailDialog}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <XCircle className="h-6 w-6" />
+                Неуспешно плащане
+              </DialogTitle>
+              <DialogDescription>
+                Възникна проблем при обработката на трансакцията с PayPal.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="bg-destructive/10 border border-destructive/20 p-4 rounded-lg text-sm text-destructive">
+              <p className="font-medium">Детайли на грешката:</p>
+              <p className="mt-1 text-xs">{errorMessage || "Плащането не беше завършено. Моля, опитайте отново или изберете друг метод."}</p>
+            </div>
+            <DialogFooter className="flex flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={() => setShowFailDialog(false)} className="w-full sm:w-auto">
+                Опитай отново
+              </Button>
+              <Button onClick={() => router.push('/business/manage')} className="w-full sm:w-auto">
+                Назад към управление
               </Button>
             </DialogFooter>
           </DialogContent>

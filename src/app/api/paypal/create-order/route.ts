@@ -1,34 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  Client,
-  Environment,
-  OrdersController,
-  CheckoutPaymentIntent,
-} from "@paypal/paypal-server-sdk";
+import { CheckoutPaymentIntent } from "@paypal/paypal-server-sdk";
+import { getDynamicOrdersController } from "@/lib/paypal";
 import { adminDb } from "@/lib/firebaseAdmin";
 
-const clientId = (process.env.PAYPAL_CLIENT_ID || process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID)?.trim();
-const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim();
-const paypalMode = (process.env.PAYPAL_ENVIRONMENT || "sandbox").trim().toLowerCase();
 
-// ===== PayPal Environment =====
-const getClient = () => {
-  if (!clientId || !clientSecret) {
-    throw new Error("PayPal credentials missing");
-  }
-
-  const environment =
-    paypalMode === "live" ? Environment.Production : Environment.Sandbox;
-
-  return new Client({
-    clientCredentialsAuthCredentials: {
-      oAuthClientId: clientId,
-      oAuthClientSecret: clientSecret,
-    },
-    timeout: 0,
-    environment: environment,
-  });
-};
 
 export const dynamic = "force-dynamic";
 
@@ -104,13 +79,6 @@ async function getSubscriptionPrices() {
 
 // ===== Handler =====
 export async function POST(req: NextRequest) {
-  if (!clientId || !clientSecret) {
-    return NextResponse.json(
-      { success: false, message: "PayPal API credentials not configured." },
-      { status: 500 }
-    );
-  }
-
   try {
     const { currency, packageId, businessId } = await req.json();
 
@@ -156,8 +124,7 @@ export async function POST(req: NextRequest) {
       (businessId ? ` (ID: ${businessId})` : "");
 
     // ===== PayPal Request =====
-    const client = getClient();
-    const ordersController = new OrdersController(client);
+    const { ordersController } = await getDynamicOrdersController();
 
     const { result } = await ordersController.createOrder({
       body: {
@@ -186,20 +153,12 @@ export async function POST(req: NextRequest) {
 
     let errorDetail = e?.message || "Failed to create PayPal order.";
     if (e?.body) {
-        errorDetail += " Detials: " + (typeof e.body === 'string' ? e.body : JSON.stringify(e.body));
+        errorDetail += " Details: " + (typeof e.body === 'string' ? e.body : JSON.stringify(e.body));
     } else if (e?.response?.data) {
         errorDetail += " Details: " + JSON.stringify(e.response.data);
     } else if (e?.statusCode !== undefined) {
         errorDetail += " Status Code: " + e.statusCode;
     }
-
-    // Try to safely stringify the entire error as a fallback
-    if (errorDetail === "Failed to create PayPal order.") {
-        try {
-            errorDetail = JSON.stringify(e, Object.getOwnPropertyNames(e));
-        } catch (_) {}
-    }
-    errorDetail += ` | DebugInfo: Mode=${paypalMode}, RawEnv=${process.env.PAYPAL_ENVIRONMENT}, Prefix=${clientId?.substring(0,5)}`;
 
     return NextResponse.json(
       {

@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
+import { getPaypalSettings } from '@/lib/paypal';
 
-export const dynamic = 'force-dynamic'; // Prevent caching of the env variables
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
-    return NextResponse.json({
-        clientId: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || process.env.PAYPAL_CLIENT_ID || null
-    });
+  const settings = await getPaypalSettings();
+  return NextResponse.json({
+    clientId: settings.clientId,
+    paypalEmail: settings.paypalEmail,
+    environment: settings.environment,
+  });
 }
+
+

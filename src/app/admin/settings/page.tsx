@@ -27,6 +27,10 @@ export default function AdminSettingsPage() {
   const [silverPromotionPrice, setSilverPromotionPrice] = useState<number>(5);
   const [goldPromotionPrice, setGoldPromotionPrice] = useState<number>(15);
   const [diamondPromotionPrice, setDiamondPromotionPrice] = useState<number>(35);
+  const [paypalEmail, setPaypalEmail] = useState('');
+  const [paypalClientId, setPaypalClientId] = useState('');
+  const [paypalClientSecret, setPaypalClientSecret] = useState('');
+  const [paypalEnvironment, setPaypalEnvironment] = useState<'sandbox' | 'live'>('sandbox');
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
@@ -55,6 +59,10 @@ export default function AdminSettingsPage() {
           setSilverPromotionPrice(data.silverPromotionPrice || 5);
           setGoldPromotionPrice(data.goldPromotionPrice || 15);
           setDiamondPromotionPrice(data.diamondPromotionPrice || 35);
+          setPaypalEmail(data.paypalEmail || '');
+          setPaypalClientId(data.paypalClientId || '');
+          setPaypalClientSecret(data.paypalClientSecret || '');
+          setPaypalEnvironment(data.paypalEnvironment || 'sandbox');
         }
       } catch (error) {
         console.error('Error fetching settings:', error);
@@ -87,6 +95,10 @@ export default function AdminSettingsPage() {
       silverPromotionPrice: Number(silverPromotionPrice) || 5,
       goldPromotionPrice: Number(goldPromotionPrice) || 15,
       diamondPromotionPrice: Number(diamondPromotionPrice) || 35,
+      paypalEmail: paypalEmail.trim(),
+      paypalClientId: paypalClientId.trim(),
+      paypalClientSecret: paypalClientSecret.trim(),
+      paypalEnvironment,
     };
 
     try {
@@ -108,7 +120,7 @@ export default function AdminSettingsPage() {
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle>Настройки на сайта</CardTitle>
-           <CardDescription>Управлявайте глобалните конфигурации оттук.</CardDescription>
+          <CardDescription>Управлявайте глобалните конфигурации и платежни интеграции оттук.</CardDescription>
         </CardHeader>
         <CardContent>
             <form onSubmit={handleSaveSettings} className="space-y-6">
@@ -123,6 +135,67 @@ export default function AdminSettingsPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {/* PayPal Settings Section */}
+              <div className="space-y-4 p-4 border rounded-lg bg-muted/20">
+                 <div className="flex items-center justify-between">
+                   <h3 className="font-semibold text-lg flex items-center gap-2">
+                     <span className="text-primary">💳</span> PayPal Настройки за Плащане
+                   </h3>
+                   <span className="text-xs bg-primary/10 text-primary font-medium px-2 py-1 rounded">
+                     {paypalEnvironment === 'live' ? '🟢 Live Режим' : '🟡 Sandbox Режим'}
+                   </span>
+                 </div>
+                 <p className="text-xs text-muted-foreground">
+                   Въведете Вашия PayPal Client ID и имейл адрес, за да приемате плащания за промоции и абонаменти директно през платформата.
+                 </p>
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="space-y-2">
+                         <Label htmlFor="paypalEmail">PayPal Имейл Адрес</Label>
+                         <Input 
+                           id="paypalEmail" 
+                           type="email" 
+                           placeholder="your-paypal-business@example.com" 
+                           value={paypalEmail} 
+                           onChange={(e) => setPaypalEmail(e.target.value)} 
+                         />
+                         <p className="text-xs text-muted-foreground">Имейл адресът, свързан с Вашия PayPal Business акаунт.</p>
+                     </div>
+                     <div className="space-y-2">
+                         <Label htmlFor="paypalEnvironment">PayPal Режим (Environment)</Label>
+                         <Select value={paypalEnvironment} onValueChange={(val: 'sandbox' | 'live') => setPaypalEnvironment(val)}>
+                           <SelectTrigger id="paypalEnvironment"><SelectValue /></SelectTrigger>
+                           <SelectContent>
+                             <SelectItem value="sandbox">Sandbox (Тестов режим)</SelectItem>
+                             <SelectItem value="live">Live (Реални плащания)</SelectItem>
+                           </SelectContent>
+                         </Select>
+                         <p className="text-xs text-muted-foreground">Превключвайте между тестова и реална среда.</p>
+                     </div>
+                     <div className="space-y-2">
+                         <Label htmlFor="paypalClientId">PayPal Client ID</Label>
+                         <Input 
+                           id="paypalClientId" 
+                           placeholder="AX... (Копирайте от PayPal Developer Dashboard)" 
+                           value={paypalClientId} 
+                           onChange={(e) => setPaypalClientId(e.target.value)} 
+                         />
+                         <p className="text-xs text-muted-foreground">Публичният идентификатор на Вашето PayPal приложение.</p>
+                     </div>
+                     <div className="space-y-2">
+                         <Label htmlFor="paypalClientSecret">PayPal Client Secret</Label>
+                         <Input 
+                           id="paypalClientSecret" 
+                           type="password"
+                           placeholder="EK... (Таен ключ на приложението)" 
+                           value={paypalClientSecret} 
+                           onChange={(e) => setPaypalClientSecret(e.target.value)} 
+                         />
+                         <p className="text-xs text-muted-foreground">Тайният ключ, използван за валидация на плащанията от сървъра.</p>
+                     </div>
+                 </div>
+              </div>
+
               <div className="space-y-2 p-4 border rounded-lg">
                  <h3 className="font-semibold mb-2">Цени на Абонаменти и Пакети</h3>
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

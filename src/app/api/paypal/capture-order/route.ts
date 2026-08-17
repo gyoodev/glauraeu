@@ -2,31 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { Timestamp as AdminTimestamp, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { addDays } from 'date-fns';
-import { Client, Environment, OrdersController } from "@paypal/paypal-server-sdk";
+import { getDynamicOrdersController } from '@/lib/paypal';
 import type { Promotion, UserProfile } from "@/types";
 
-const clientId = (process.env.PAYPAL_CLIENT_ID || process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID)?.trim();
-const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim();
-const paypalMode = (process.env.PAYPAL_ENVIRONMENT || "sandbox").trim().toLowerCase();
 
-// ===== PayPal Environment =====
-const getClient = () => {
-  if (!clientId || !clientSecret) {
-    throw new Error("PayPal credentials missing");
-  }
-
-  const environment =
-    paypalMode === "live" ? Environment.Production : Environment.Sandbox;
-
-  return new Client({
-    clientCredentialsAuthCredentials: {
-      oAuthClientId: clientId,
-      oAuthClientSecret: clientSecret,
-    },
-    timeout: 0,
-    environment: environment,
-  });
-};
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
@@ -113,13 +92,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!clientId || !clientSecret) {
-    return NextResponse.json(
-      { success: false, message: 'PayPal API credentials not configured.' },
-      { status: 500 }
-    );
-  }
-
   try {
     const { packageId, businessId, transactionId } = await req.json();
 
@@ -163,8 +135,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ===== CAPTURE ORDER =====
-    const client = getClient();
-    const ordersController = new OrdersController(client);
+    const { ordersController } = await getDynamicOrdersController();
 
     const { result } = await ordersController.captureOrder({
       id: transactionId,

@@ -65,6 +65,7 @@ function BusinessPlusContent() {
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('monthly');
   const [prices, setPrices] = useState({ monthly: 15, yearly: 162, originalYearly: 180 });
   const [paymentStatus, setPaymentStatus] = useState<'success' | 'error' | 'pending' | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails | null>(null);
 
   useEffect(() => {
@@ -123,39 +124,63 @@ function BusinessPlusContent() {
       );
   }
 
-  // Display payment status if session_id is present
+  // Display payment status
   if (paymentStatus) {
     return (
-        <div className="space-y-6">
-        <Card className="shadow-2xl rounded-xl overflow-hidden bg-card/80 backdrop-blur-sm border-primary/20 max-w-2xl mx-auto">
+        <div className="space-y-6 max-w-2xl mx-auto">
+        <Card className="shadow-2xl rounded-xl overflow-hidden bg-card/80 backdrop-blur-sm border-primary/20">
             <CardHeader className="text-center p-8">
-                {paymentStatus === 'pending' && <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary mb-4" />}
-                {paymentStatus === 'success' && <CheckCircle className="mx-auto h-12 w-12 text-green-500 mb-4" />}
-                {paymentStatus === 'error' && <AlertTriangle className="mx-auto h-12 w-12 text-destructive mb-4" />}
+                {paymentStatus === 'pending' && <Loader2 className="mx-auto h-14 w-14 animate-spin text-primary mb-4" />}
+                {paymentStatus === 'success' && <CheckCircle className="mx-auto h-14 w-14 text-green-500 mb-4" />}
+                {paymentStatus === 'error' && <AlertTriangle className="mx-auto h-14 w-14 text-destructive mb-4" />}
                 <CardTitle className="text-2xl font-bold">
                     {paymentStatus === 'pending' && 'Обработка на плащането...'}
                     {paymentStatus === 'success' && 'Плащането е успешно!'}
-                    {paymentStatus === 'error' && 'Възникна грешка'}
+                    {paymentStatus === 'error' && 'Неуспешно плащане'}
                 </CardTitle>
             </CardHeader>
-            <CardContent className="text-center px-8">
-                {paymentStatus === 'pending' && <p className="text-muted-foreground">Моля, изчакайте, докато финализираме абонамента Ви.</p>}
-                {paymentStatus === 'success' && (
-                    <div className="space-y-3">
-                      <p className="text-muted-foreground">Благодарим Ви! Вашият абонамент за <span className="font-semibold text-primary">Glaura Бизнес+</span> е вече активен. Можете да започнете да се възползвате от всички премиум функции.</p>
-                    </div>
+            <CardContent className="text-center px-8 space-y-4">
+                {paymentStatus === 'pending' && (
+                  <p className="text-muted-foreground">Моля, изчакайте секунда, докато финализираме абонамента Ви в системата...</p>
                 )}
-                {paymentStatus === 'error' && <p className="text-muted-foreground">Възникна проблем при обработката на Вашето плащане. Моля, опитайте отново или се свържете с нас.</p>}
+                {paymentStatus === 'success' && (
+                  <div className="space-y-2">
+                    <p className="text-muted-foreground">Благодарим Ви! Вашият абонамент за <span className="font-semibold text-primary">Glaura Бизнес+</span> беше активиран успешно.</p>
+                    <p className="text-sm text-green-600 font-medium">Всички премиум функции вече са достъпни във Вашия акаунт.</p>
+                  </div>
+                )}
+                {paymentStatus === 'error' && (
+                  <div className="bg-destructive/10 border border-destructive/20 p-4 rounded-lg text-sm text-destructive text-left">
+                    <p className="font-semibold mb-1">Детайли на грешката:</p>
+                    <p className="text-xs">{errorMessage || "Възникна проблем при потвърждаване на плащането през PayPal. Моля, опитайте отново или се свържете с поддръжката."}</p>
+                  </div>
+                )}
             </CardContent>
-            <CardFooter className="p-6 flex justify-center">
-                <Button asChild>
-                    <Link href="/business/manage">Към управление на бизнеси</Link>
-                </Button>
+            <CardFooter className="p-6 flex flex-col sm:flex-row gap-3 justify-center">
+                {paymentStatus === 'error' ? (
+                  <>
+                    <Button variant="outline" onClick={() => { setPaymentStatus(null); setErrorMessage(null); }} className="w-full sm:w-auto">
+                      Опитай отново
+                    </Button>
+                    <Button asChild className="w-full sm:w-auto">
+                      <Link href="/business/manage">Назад към управление</Link>
+                    </Button>
+                  </>
+                ) : paymentStatus === 'success' ? (
+                  <>
+                    <Button asChild className="w-full sm:w-auto">
+                      <Link href="/business/manage">Към управление на бизнеси</Link>
+                    </Button>
+                    <Button variant="outline" asChild className="w-full sm:w-auto">
+                      <Link href="/account">Моят профил</Link>
+                    </Button>
+                  </>
+                ) : null}
             </CardFooter>
         </Card>
 
-        {paymentDetails && (
-          <Card className="shadow-lg rounded-xl bg-card/80 backdrop-blur-sm border-border/20 max-w-2xl mx-auto">
+        {paymentDetails && paymentStatus === 'success' && (
+          <Card className="shadow-lg rounded-xl bg-card/80 backdrop-blur-sm border-border/20">
             <CardHeader>
                 <CardTitle className="flex items-center text-lg"><Ticket className="mr-2 h-5 w-5 text-primary"/>Детайли на плащането</CardTitle>
             </CardHeader>
@@ -171,6 +196,7 @@ function BusinessPlusContent() {
       </div>
     );
   }
+
 
 
   return (
@@ -285,12 +311,14 @@ function BusinessPlusContent() {
                                  return orderData.orderID;
                              } catch (apiError: any) {
                                  console.error("Error creating PayPal order via API:", apiError);
-                                 toast({ title: "Грешка при PayPal", description: apiError.message || "Неуспешно създаване на поръчка. Моля, опитайте отново.", variant: "destructive" });
+                                 setErrorMessage(apiError.message || "Неуспешно създаване на поръчка. Моля, опитайте отново.");
+                                 setPaymentStatus('error');
                                  setIsProcessing(false);
                                  return Promise.reject(apiError);
                              }
                          }}
                          onApprove={async (data, actions) => {
+                             setPaymentStatus('pending');
                              try {
                                  const res = await fetch('/api/paypal/capture-order', {
                                      method: 'POST',
@@ -303,7 +331,7 @@ function BusinessPlusContent() {
                                  });
                                  const captureData = await res.json();
                                  if (!captureData.success) {
-                                     throw new Error(captureData.message || 'Възникна грешка при потвърждаване.');
+                                     throw new Error(captureData.message || 'Възникна грешка при потвърждаване на плащането.');
                                  }
 
                                  setPaymentDetails({
@@ -322,14 +350,16 @@ function BusinessPlusContent() {
                                  }
                              } catch (err: any) {
                                  console.error("Capture Error:", err);
-                                 toast({ title: "Грешка", description: err.message, variant: "destructive" });
+                                 setErrorMessage(err.message || "Възникна грешка при потвърждаване на плащането.");
+                                 setPaymentStatus('error');
                              } finally {
                                  setIsProcessing(false);
                              }
                          }}
                          onError={(err) => {
                              console.error("PayPal Buttons Error:", err);
-                             toast({ title: "Грешка при PayPal", description: "Възникна грешка с PayPal. Моля, опитайте отново.", variant: "destructive" });
+                             setErrorMessage("Възникна грешка с PayPal шлюза. Моля, опитайте отново.");
+                             setPaymentStatus('error');
                              setIsProcessing(false);
                          }}
                          onCancel={() => {
