@@ -10,6 +10,7 @@ import type {
   NewsletterSubscriber,
   DayWorkingHours,
   WorkingHoursStructure,
+  Payment,
 } from '@/types';
 
 function timestampToISOString(value: any): string {
@@ -199,3 +200,23 @@ export function mapNewsletterSubscriber(raw: any, id?: string): NewsletterSubscr
     subscribedAt: timestampToISOString(raw.subscribedAt),
   };
 }
+
+// -------------------- Payment --------------------
+export function mapPayment(raw: any, id?: string): Payment {
+  return {
+    id: id || raw.id || '',
+    businessId: raw.businessId || undefined,
+    businessName: raw.businessName || raw.ownerName || undefined,
+    promotionId: raw.promotionId || '',
+    promotionDetails: raw.promotionDetails || '',
+    amount: typeof raw.amount === 'number' ? raw.amount : 0,
+    currency: raw.currency || 'EUR',
+    status: raw.status || 'completed',
+    createdAt: timestampToISOString(raw.createdAt),
+    transactionId: raw.transactionId || undefined,
+    type: raw.type || 'subscription',
+    userId: raw.userId || '',
+    paymentMethod: raw.paymentMethod || 'other',
+  };
+}
+
