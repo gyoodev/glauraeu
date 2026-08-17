@@ -42,10 +42,10 @@ let app: FirebaseApp | undefined;
 let authInstance: Auth;
 let firestoreInstance: Firestore;
 
-if (typeof window !== 'undefined' && isFirebaseConfigured) {
+if (isFirebaseConfigured) {
   try {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-    authInstance = getAuth(app);
+    authInstance = typeof window !== 'undefined' ? getAuth(app) : ({} as Auth);
     firestoreInstance = getFirestore(app);
   } catch (error) {
     console.error("Firebase initialization failed:", error);

@@ -3,6 +3,29 @@
 import 'server-only';
 import * as admin from 'firebase-admin';
 
+function formatPrivateKey(key: string | undefined): string | undefined {
+  if (!key) return undefined;
+  let formatted = key.trim();
+  
+  // Remove wrapping single or double quotes
+  if (
+    (formatted.startsWith('"') && formatted.endsWith('"')) ||
+    (formatted.startsWith("'") && formatted.endsWith("'"))
+  ) {
+    formatted = formatted.slice(1, -1).trim();
+  }
+  
+  // Remove escaped quotes if present
+  if (formatted.startsWith('\\"') && formatted.endsWith('\\"')) {
+    formatted = formatted.slice(2, -2).trim();
+  }
+  
+  // Replace literal '\n' and carriage returns
+  formatted = formatted.replace(/\\n/g, '\n').replace(/\r/g, '');
+  
+  return formatted;
+}
+
 if (!admin.apps.length) {
   const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY;
   const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
@@ -10,11 +33,7 @@ if (!admin.apps.length) {
 
   if (privateKey && clientEmail && projectId) {
     try {
-      let formattedKey = privateKey;
-      if (formattedKey.startsWith('"') && formattedKey.endsWith('"')) {
-        formattedKey = formattedKey.slice(1, -1);
-      }
-      formattedKey = formattedKey.replace(/\\n/g, '\n');
+      const formattedKey = formatPrivateKey(privateKey);
 
       admin.initializeApp({
         credential: admin.credential.cert({
@@ -32,7 +51,8 @@ if (!admin.apps.length) {
   }
 }
 
-const adminDb = admin.apps.length ? admin.firestore() : null as any;
-const adminAuth = admin.apps.length ? admin.auth() : null as any;
+const adminDb = admin.apps.length ? admin.firestore() : (null as any);
+const adminAuth = admin.apps.length ? admin.auth() : (null as any);
 
 export { adminDb, adminAuth };
+

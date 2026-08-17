@@ -37,7 +37,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch (error) {
     console.warn("Sitemap: Admin SDK failed, trying Client SDK fallback:", error);
     try {
-      const { firestore } = await import('@/lib/firebase');
+      const { firestore, isFirebaseConfigured } = await import('@/lib/firebase');
+      if (!isFirebaseConfigured || !firestore || typeof (firestore as any).type !== 'string') {
+        throw new Error("Client Firestore not initialized");
+      }
       const { collection, query, where, getDocs } = await import('firebase/firestore');
       
       const q = query(collection(firestore, 'salons'), where('status', '==', 'approved'));
