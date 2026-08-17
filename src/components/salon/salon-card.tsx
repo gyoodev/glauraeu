@@ -79,7 +79,9 @@ function getDynamicBadges(salon: Salon): BadgeType[] {
 }
 
 
-export function SalonCard({ salon, isFavoriteMode = false, onToggleFavorite }: SalonCardProps) {
+import React from 'react';
+
+export const SalonCard = React.memo(function SalonCard({ salon, isFavoriteMode = false, onToggleFavorite }: SalonCardProps) {
   const handleUnfavoriteClick = () => {
     if (onToggleFavorite && salon.id) {
       onToggleFavorite(salon.id, true);
@@ -96,28 +98,39 @@ export function SalonCard({ salon, isFavoriteMode = false, onToggleFavorite }: S
   const allBadges = getDynamicBadges(salon);
 
   return (
-    <Card className="overflow-hidden transition-shadow duration-300 hover:shadow-xl flex flex-col h-full relative">
-      <CardHeader className="p-0">
+    <Card className="card-hover-lift rounded-2xl border border-border/70 hover:border-primary/40 flex flex-col h-full relative overflow-hidden bg-card/80 backdrop-blur-sm group">
+      <CardHeader className="p-0 overflow-hidden relative">
         <Link href={`/salons/${salonNameToSlug(salon.name, salon.id)}`} aria-label={`Вижте детайли за ${salon.name}`}>
-          <div className="relative h-48 w-full">
+          <div className="relative h-52 w-full overflow-hidden bg-muted/40">
             <Image
               src={displayImage}
               alt={`Снимка на салон ${salon.name} в град ${salon.city}`}
               fill={true}
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              style={{ objectFit: 'cover' }}
+              className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
               data-ai-hint="salon exterior modern"
             />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
+            
+            {/* Rating pill on image corner */}
+            <div className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-xs font-semibold shadow-sm">
+              <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
+              <span>{(salon.rating || 0).toFixed(1)}</span>
+              <span className="text-white/70 font-normal">({salon.reviewCount || 0})</span>
+            </div>
           </div>
         </Link>
       </CardHeader>
-      <CardContent className="p-4 flex-grow">
-        <Link href={`/salons/${salonNameToSlug(salon.name, salon.id)}`} className="hover:underline">
-          <CardTitle className="mb-2 text-xl font-semibold">{salon.name}</CardTitle>
-        </Link>
+      <CardContent className="p-5 flex-grow flex flex-col justify-between">
+        <div>
+          <Link href={`/salons/${salonNameToSlug(salon.name, salon.id)}`} className="block">
+            <CardTitle className="mb-2 text-xl font-bold tracking-tight text-foreground group-hover:text-primary transition-colors line-clamp-1">
+              {salon.name}
+            </CardTitle>
+          </Link>
 
-        {allBadges.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mb-3">
+          {allBadges.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 mb-3">
               {allBadges.map((badgeKey) => {
                 const badge = badgeInfo[badgeKey];
                 if (!badge) return null;
@@ -125,8 +138,9 @@ export function SalonCard({ salon, isFavoriteMode = false, onToggleFavorite }: S
                   <TooltipProvider key={badgeKey}>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Badge variant="outline" className={`py-1 px-2.5 text-xs cursor-pointer ${badge.className || ''}`}>
-                          <badge.icon className="h-3.5 w-3.5" />
+                        <Badge variant="outline" className={`py-0.5 px-2 text-xs font-medium cursor-pointer rounded-lg ${badge.className || ''}`}>
+                          <badge.icon className="h-3 w-3 mr-1 inline-block" />
+                          <span className="text-[11px]">{badge.label}</span>
                         </Badge>
                       </TooltipTrigger>
                       <TooltipContent>
@@ -137,31 +151,30 @@ export function SalonCard({ salon, isFavoriteMode = false, onToggleFavorite }: S
                 )
               })}
             </div>
-        )}
+          )}
 
-        <p className="mb-3 text-sm text-muted-foreground line-clamp-2">{salon.description}</p>
-        <div className="mb-3 flex items-center text-sm text-muted-foreground">
-          <MapPin className="mr-1.5 h-4 w-4 text-primary" />
-          {salon.city}
+          <p className="mb-3 text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+            {salon.description || 'Няма въведено описание за този салон.'}
+          </p>
         </div>
-        <div className="flex items-center space-x-1 text-sm">
-          <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
-          <span>{(salon.rating || 0).toFixed(1)}</span>
-          <span className="text-muted-foreground">({(salon.reviewCount || 0)} отзива)</span>
+
+        <div className="flex items-center text-sm text-muted-foreground pt-2 border-t border-border/40 mt-auto">
+          <MapPin className="mr-1.5 h-4 w-4 text-primary shrink-0" />
+          <span className="truncate">{salon.city}{salon.neighborhood ? `, ${salon.neighborhood}` : ''}</span>
         </div>
       </CardContent>
-      <CardFooter className="p-4 pt-0">
+      <CardFooter className="p-5 pt-0">
         {isFavoriteMode ? (
-          <Button onClick={handleUnfavoriteClick} variant="outline" className="w-full">
+          <Button onClick={handleUnfavoriteClick} variant="outline" className="w-full rounded-xl hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-colors">
             <HeartOff className="mr-2 h-4 w-4" />
             Премахни от любими
           </Button>
         ) : (
-          <Button asChild className="w-full">
+          <Button asChild className="w-full rounded-xl font-semibold shadow-sm hover:shadow-md transition-all">
             <Link href={`/salons/${salonNameToSlug(salon.name, salon.id)}`}>Виж Повече</Link>
           </Button>
         )}
       </CardFooter>
     </Card>
   );
-}
+});

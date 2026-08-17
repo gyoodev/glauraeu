@@ -211,20 +211,20 @@ export function Header() {
 
   if (isLoading) {
     return (
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <header className="sticky top-0 z-50 w-full border-b border-border/60 glass-header shadow-sm">
         <div className="container flex h-16 items-center px-6">
-          <div className="mr-6 flex items-center space-x-2">
-            <Skeleton className="h-6 w-6 rounded-full" />
-            <Skeleton className="h-5 w-20" />
+          <div className="mr-6 flex items-center space-x-2.5">
+            <Skeleton className="h-8 w-8 rounded-xl" />
+            <Skeleton className="h-6 w-24 rounded-lg" />
           </div>
-          <div className="hidden md:flex flex-1 items-center space-x-1">
-            <Skeleton className="h-8 w-20" />
-            <Skeleton className="h-8 w-20" />
-            <Skeleton className="h-8 w-20" />
+          <div className="hidden md:flex flex-1 items-center space-x-2">
+            <Skeleton className="h-9 w-20 rounded-xl" />
+            <Skeleton className="h-9 w-20 rounded-xl" />
+            <Skeleton className="h-9 w-24 rounded-xl" />
           </div>
           <div className="flex flex-1 items-center justify-end space-x-2 md:flex-initial">
-             <Skeleton className="h-8 w-8 rounded-full" />
-             <Skeleton className="h-8 w-8 rounded-full" />
+             <Skeleton className="h-9 w-9 rounded-xl" />
+             <Skeleton className="h-9 w-9 rounded-xl" />
           </div>
         </div>
       </header>
@@ -232,26 +232,30 @@ export function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 w-full border-b border-border/60 glass-header shadow-sm transition-all">
       <div className="container flex h-16 items-center px-6">
-        <a href="/" className="mr-6 flex items-center space-x-2">
-          <AppIcon className="h-6 w-6 text-primary animate-pulse" />
-          <span className="font-bold sm:inline-block text-lg">{APP_NAME}</span>
-        </a>
+        <Link href="/" className="mr-6 flex items-center space-x-2.5 group">
+          <div className="p-1.5 rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-300 shadow-sm">
+            <AppIcon className="h-5 w-5" />
+          </div>
+          <span className="font-extrabold sm:inline-block text-xl tracking-tight bg-gradient-to-r from-purple-600 via-primary to-indigo-600 bg-clip-text text-transparent">
+            {APP_NAME}
+          </span>
+        </Link>
 
-        <nav className="hidden flex-1 items-center space-x-1 md:flex pr-4">
+        <nav className="hidden flex-1 items-center space-x-1.5 md:flex pr-4">
           {navItems.map((item) => {
              if (item.label === 'Glaura Препоръка' && !isLoggedIn) {
               return null;
             }
             return (
-              <Button key={item.label} variant="ghost" asChild>
+              <Button key={item.label} variant="ghost" asChild className="rounded-xl font-medium text-sm text-foreground/80 hover:text-foreground hover:bg-primary/10 transition-colors">
                 <Link href={item.href}>{item.label}</Link>
               </Button>
             );
           })}
           {isLoggedIn && (userRole === 'business' || userRole === 'business+') && (
-            <Button variant="ghost" asChild>
+            <Button variant="ghost" asChild className="rounded-xl font-medium text-sm text-primary hover:bg-primary/10 transition-colors">
               <Link href="/business/manage">Управление на Бизнеса</Link>
             </Button>
           )}

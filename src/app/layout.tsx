@@ -1,6 +1,7 @@
 
 import '@/app/globals.css';
 import type { Metadata } from 'next';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
@@ -8,6 +9,12 @@ import { CookieConsentBanner } from '@/components/layout/CookieConsentBanner';
 import { PWAInstallBanner } from '@/components/layout/PWAInstallBanner';
 import { Header } from '@/components/layout/header';
 import { ClientFooter } from '@/components/layout/client-footer';
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin', 'cyrillic-ext', 'latin-ext'],
+  display: 'swap',
+  variable: '--font-sans',
+});
 
 export const metadata: Metadata = {
   title: {
@@ -32,12 +39,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bg" suppressHydrationWarning>
+    <html lang="bg" className={plusJakartaSans.variable} suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#E6E6FA" />
+        <link rel="preconnect" href="https://i.ibb.co" />
+        <link rel="dns-prefetch" href="https://i.ibb.co" />
+        <link rel="preconnect" href="https://firestore.googleapis.com" />
       </head>
       <body 
-        className={cn("min-h-screen bg-background font-sans antialiased")}
+        className={cn("min-h-screen bg-background font-sans antialiased text-foreground selection:bg-primary/20 selection:text-primary")}
         suppressHydrationWarning
       >
         <Header />
@@ -52,3 +62,4 @@ export default function RootLayout({
     </html>
   );
 }
+

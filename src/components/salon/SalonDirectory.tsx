@@ -34,10 +34,7 @@ export function SalonDirectory({
     categorizedServices,
     regionsAndCities
 }: SalonDirectoryProps) {
-  const [filteredSalons, setFilteredSalons] = useState<Salon[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [mostViewedSalon, setMostViewedSalon] = useState<Salon | null>(null);
-  const [mostViewedTitle, setMostViewedTitle] = useState('Най-разглеждан салон за месеца');
 
   const [filters, setFilters] = useState({
     region: ALL_REGIONS_VALUE,
@@ -58,7 +55,7 @@ export function SalonDirectory({
            filters.minRating > DEFAULT_MIN_RATING ||
            filters.maxPrice > DEFAULT_MIN_PRICE;
   }, [searchTerm, filters]);
-  
+
   const findMostViewedSalon = useCallback((salons: Salon[], monthKey: string) => {
     if (!salons || salons.length === 0) {
       return null;
@@ -74,11 +71,34 @@ export function SalonDirectory({
       }
     });
     
-    // Only return a salon if it has at least one view this month
     return maxViews > 0 ? mostViewed : null;
   }, []);
 
-  const applyFiltersAndSort = useCallback(() => {
+  const { mostViewedSalon, mostViewedTitle } = useMemo(() => {
+    const today = new Date();
+    const dayOfMonth = today.getDate();
+    let targetSalon: Salon | null = null;
+    let title = 'Най-разглеждан салон за месеца';
+
+    // If it's the first 5 days of the month, show last month's winner
+    if (dayOfMonth <= 5) {
+      const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const lastMonthKey = lastMonth.toISOString().slice(0, 7);
+      targetSalon = findMostViewedSalon(initialSalons, lastMonthKey);
+      if (targetSalon) {
+        title = 'Най-разглеждан салон за миналия месец';
+      }
+    }
+    
+    if (!targetSalon) {
+      const currentMonthKey = today.toISOString().slice(0, 7);
+      targetSalon = findMostViewedSalon(initialSalons, currentMonthKey);
+    }
+
+    return { mostViewedSalon: targetSalon, mostViewedTitle: title };
+  }, [initialSalons, findMostViewedSalon]);
+
+  const filteredSalons = useMemo(() => {
     let tempSalons = [...initialSalons];
 
     // Apply text search
@@ -152,40 +172,8 @@ export function SalonDirectory({
       }
     });
     
-    setFilteredSalons(tempSalons);
+    return tempSalons;
   }, [initialSalons, searchTerm, filters, sortOrder]);
-
-
-  useEffect(() => {
-    const today = new Date();
-    const dayOfMonth = today.getDate();
-    let targetSalon: Salon | null = null;
-
-    // If it's the first 5 days of the month, show last month's winner
-    if (dayOfMonth <= 5) {
-      const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const lastMonthKey = lastMonth.toISOString().slice(0, 7);
-      targetSalon = findMostViewedSalon(initialSalons, lastMonthKey);
-      if (targetSalon) {
-        setMostViewedTitle("Най-разглеждан салон за миналия месец");
-      }
-    }
-    
-    // If we didn't find a winner for last month (or it's later in the month), try the current month
-    if (!targetSalon) {
-      const currentMonthKey = today.toISOString().slice(0, 7);
-      targetSalon = findMostViewedSalon(initialSalons, currentMonthKey);
-      setMostViewedTitle("Най-разглеждан салон за месеца");
-    }
-
-    setMostViewedSalon(targetSalon);
-
-  }, [initialSalons, findMostViewedSalon]);
-
-  useEffect(() => {
-    // This effect handles filtering and sorting when dependencies change
-    applyFiltersAndSort();
-  }, [searchTerm, filters, sortOrder, applyFiltersAndSort]);
 
   const handleFilterChange = (newFilters: Record<string, any>) => {
     setFilters(prevFilters => ({ ...prevFilters, ...newFilters }));
@@ -208,18 +196,18 @@ export function SalonDirectory({
               placeholder="Търсене на салон по име или описание..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 text-base py-6 rounded-lg shadow-sm border-border/80 focus:border-primary focus:ring-primary"
+              className="pl-10 text-base py-5 rounded-xl shadow-sm border-border/80 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all bg-card/60 backdrop-blur-sm"
             />
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           </div>
           <div className="w-full sm:w-auto sm:min-w-[200px]">
             <Label htmlFor="sortOrder" className="sr-only">Подреди по</Label>
             <Select value={sortOrder} onValueChange={setSortOrder}>
-              <SelectTrigger id="sortOrder" className="text-base py-3 rounded-lg shadow-sm border-border/80 focus:border-primary focus:ring-primary h-auto">
-                 <ListOrdered className="h-4 w-4 mr-2 text-muted-foreground" />
+              <SelectTrigger id="sortOrder" className="text-base py-2.5 rounded-xl shadow-sm border-border/80 focus:border-primary focus:ring-2 focus:ring-primary/20 h-auto bg-card/60 backdrop-blur-sm">
+                 <ListOrdered className="h-4 w-4 mr-2 text-primary" />
                 <SelectValue placeholder="Подреди по..." />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="rounded-xl border-border/70 shadow-lg">
                 <SelectItem value="createdAt_desc">Най-нови</SelectItem>
                 <SelectItem value="rating_desc">Рейтинг (най-висок)</SelectItem>
                 <SelectItem value="rating_asc">Рейтинг (най-нисък)</SelectItem>
@@ -232,7 +220,7 @@ export function SalonDirectory({
 
         {hasActiveFilters ? (
             <div>
-                 <h2 className="text-2xl font-bold flex items-center mb-4">
+                 <h2 className="text-2xl font-bold flex items-center mb-5 tracking-tight">
                     <Search className="mr-3 h-6 w-6 text-primary" />
                     Резултати от търсенето ({filteredSalons.length})
                   </h2>
@@ -243,11 +231,11 @@ export function SalonDirectory({
                       ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                      <Search className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
+                  <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed border-border/80">
+                      <Search className="mx-auto h-16 w-16 text-muted-foreground/60 mb-4" />
                       <h3 className="text-xl font-semibold text-foreground">Няма намерени салони.</h3>
-                      <p className="text-muted-foreground mt-2">
-                          Моля, променете критериите си за търсене.
+                      <p className="text-muted-foreground mt-2 max-w-md mx-auto text-sm">
+                          Моля, променете критериите си за търсене или нулирайте избраните филтри.
                       </p>
                   </div>
                 )}
@@ -255,19 +243,21 @@ export function SalonDirectory({
         ) : (
            <div className="space-y-12">
               {mostViewedSalon && (
-                <div>
-                   <h2 className="text-2xl font-bold flex items-center mb-4">
-                      <TrendingUp className="mr-3 h-6 w-6 text-primary" />
-                      {mostViewedTitle}
-                  </h2>
-                  <div className="grid grid-cols-1">
+                <div className="relative">
+                   <div className="flex items-center justify-between mb-4">
+                     <h2 className="text-2xl font-bold flex items-center tracking-tight">
+                        <TrendingUp className="mr-3 h-6 w-6 text-primary" />
+                        {mostViewedTitle}
+                     </h2>
+                   </div>
+                   <div className="grid grid-cols-1">
                       <SalonCard salon={mostViewedSalon} />
-                  </div>
+                   </div>
                 </div>
               )}
               {filteredSalons.length > 0 ? (
                 <div>
-                  <h2 className="text-2xl font-bold flex items-center mb-4">
+                  <h2 className="text-2xl font-bold flex items-center mb-5 tracking-tight">
                     <Home className="mr-3 h-6 w-6 text-primary" />
                     Всички салони
                   </h2>
@@ -278,12 +268,11 @@ export function SalonDirectory({
                   </div>
                 </div>
               ) : (
-                 <div className="text-center py-12">
-                  <ShoppingBag className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
+                 <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed border-border/80">
+                  <ShoppingBag className="mx-auto h-16 w-16 text-muted-foreground/60 mb-4" />
                   <h3 className="text-xl font-semibold text-foreground">Добре дошли в Glaura!</h3>
-                  <p className="text-muted-foreground mt-2">
-                      Използвайте търсачката или филтрите, за да намерите перфектния салон за Вас. Все още няма одобрени салони.
-                  </p>
+                  <p className="text-muted-foreground mt-2 max-w-md mx-auto text-sm">
+                      Използвайте търсачката или филтрите, за да намерите перфектния салон за Вас.
               </div>
               )}
           </div>

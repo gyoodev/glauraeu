@@ -93,35 +93,63 @@ export function ClientFooter() {
   if (!mounted) return null;
 
   return (
-    <footer className="border-t bg-muted/40">
-      <div className="container py-12 px-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-8">
+    <footer className="border-t border-border/60 bg-muted/30 backdrop-blur-sm">
+      <div className="container py-14 px-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 mb-10">
           <div>
-            <h3 className="text-lg font-semibold mb-3">За Glaura</h3>
-            <p className="text-sm text-muted-foreground">Glaura е Вашата дестинация за откриване на най-добрите салони за красота.</p>
+            <div className="flex items-center space-x-2 mb-3">
+              <div className="p-1 rounded-lg bg-primary/10 text-primary">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <h3 className="text-lg font-bold tracking-tight">Glaura</h3>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed max-w-sm">
+              Вашата платформа за бързо и лесно откриване на най-добрите салони за красота, процедури и спа центрове.
+            </p>
           </div>
           <div>
-            <h3 className="text-lg font-semibold mb-3">Връзки</h3>
-            <ul className="space-y-2 text-sm">
-              <li><Link href="/about-glowy">За нас</Link></li>
-              <li><Link href="/terms">Условия</Link></li>
-              <li><Link href="/contact">Контакти</Link></li>
+            <h3 className="text-sm font-semibold tracking-wider uppercase text-foreground/80 mb-4">Бързи Връзки</h3>
+            <ul className="space-y-2.5 text-sm">
+              <li><Link href="/about-glowy" className="text-muted-foreground hover:text-primary transition-colors">За нас</Link></li>
+              <li><Link href="/terms" className="text-muted-foreground hover:text-primary transition-colors">Общи условия</Link></li>
+              <li><Link href="/contact" className="text-muted-foreground hover:text-primary transition-colors">Контакти</Link></li>
             </ul>
           </div>
           <div className="space-y-4">
-            <h3 className="text-lg font-semibold">Бюлетин</h3>
+            <h3 className="text-sm font-semibold tracking-wider uppercase text-foreground/80">Бюлетин</h3>
+            <p className="text-xs text-muted-foreground">Абонирайте се за актуални промоции и нови салони.</p>
             <form onSubmit={form.handleSubmit(onNewsletterSubmit)} className="flex gap-2">
-              <Input placeholder="Имейл" {...form.register("email")} disabled={isSubscribing} />
-              <Button type="submit" disabled={isSubscribing}><Send className="h-4 w-4" /></Button>
+              <Input 
+                placeholder="Вашият имейл" 
+                {...form.register("email")} 
+                disabled={isSubscribing} 
+                className="rounded-xl border-border/80 bg-background/80 focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm"
+              />
+              <Button type="submit" disabled={isSubscribing} className="rounded-xl shadow-sm hover:shadow transition-all px-4">
+                <Send className="h-4 w-4" />
+              </Button>
             </form>
-            <PWAInstallButton />
+            <div className="pt-2">
+              <PWAInstallButton />
+            </div>
           </div>
         </div>
-        <div className="border-t pt-8 text-center text-sm text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} Glaura. Всички права запазени.</p>
-          <div className="flex justify-center space-x-4 mt-4">
-            {socialLinks.map(link => <a key={link.name} href={link.href} target="_blank" rel="noreferrer">{link.icon}</a>)}
+        <div className="border-t border-border/50 pt-8 text-center text-sm text-muted-foreground flex flex-col items-center">
+          <div className="flex justify-center space-x-5 mb-4">
+            {socialLinks.map(link => (
+              <a 
+                key={link.name} 
+                href={link.href} 
+                target="_blank" 
+                rel="noreferrer" 
+                aria-label={link.name}
+                className="text-muted-foreground hover:text-primary hover:scale-110 transition-all duration-200"
+              >
+                {link.icon}
+              </a>
+            ))}
           </div>
+          <p>&copy; {new Date().getFullYear()} Glaura. Всички права запазени.</p>
           <SystemStatusIndicator />
         </div>
       </div>
