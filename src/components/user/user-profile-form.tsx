@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, type SubmitHandler } from 'react-hook-form';
@@ -11,7 +10,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from "@/hooks/use-toast";
-import { UserCircle2, X, Sparkles, MapPin, Tag, Heart, MailCheck, Loader2, Phone, KeyRound, UserX } from 'lucide-react'; // Added UserX
+import { UserCircle2, X, Sparkles, MapPin, Tag, Heart, MailCheck, Loader2, Phone, KeyRound, UserX, ShieldCheck, UserCheck } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from '@/components/ui/command';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,11 +18,11 @@ import { Badge } from '@/components/ui/badge';
 import { mockServices, allBulgarianCities } from '@/lib/mock-data';
 import { useState, useEffect } from 'react';
 import { auth, subscribeToNewsletter } from '@/lib/firebase';
-import { getFirestore, doc, setDoc, updateDoc } from 'firebase/firestore'; // Added updateDoc
-import { updatePassword, type User as FirebaseUser } from 'firebase/auth';
+import { getFirestore, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { updatePassword } from 'firebase/auth';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'; // Added AlertDialog
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 const ANY_PRICE_FORM_VALUE = "any";
 
@@ -83,7 +82,6 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
     }
   }, [userProfile, form]);
 
-
   const onSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
     if (!auth.currentUser) {
       toast({ title: "Грешка", description: "Трябва да сте влезли, за да актуализирате профила.", variant: "destructive" });
@@ -112,7 +110,6 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
       if (userProfile.profilePhotoUrl) {
         profileDataToSave.profilePhotoUrl = userProfile.profilePhotoUrl;
       }
-
 
       await setDoc(userDocRef, profileDataToSave, { merge: true });
 
@@ -203,8 +200,6 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
             title: 'Заявката е изпратена',
             description: 'Вашата заявка за деактивиране на профил беше изпратена успешно. Администратор ще я прегледа.',
         });
-        // You might want to update the local state as well
-        // setUserProfile(prev => ({...prev, deactivationRequested: true})); // this would require passing setUserProfile as a prop
     } catch (error) {
         console.error("Error requesting deactivation:", error);
         toast({ title: 'Грешка', description: 'Неуспешно изпращане на заявката.', variant: 'destructive' });
@@ -214,39 +209,44 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
   };
 
   return (
-    <Card className="shadow-lg max-w-2xl mx-auto border-border/50">
+    <Card className="shadow-2xl rounded-3xl max-w-3xl mx-auto border border-border/70 bg-card/85 backdrop-blur-xl overflow-hidden">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <CardHeader className="border-b border-border/30 pb-4">
+          <CardHeader className="border-b border-border/40 p-6 md:p-8 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent">
             <div className="flex items-center space-x-4">
-              <Avatar className="h-20 w-20 border-2 border-primary/50">
+              <Avatar className="h-16 w-16 md:h-20 md:w-20 border-2 border-primary/40 ring-4 ring-primary/10 shadow-md">
                 <AvatarImage src={userProfile.profilePhotoUrl} alt={userProfile.name || 'User Avatar'} data-ai-hint="person avatar" />
-                <AvatarFallback className="bg-primary/10 text-primary">
+                <AvatarFallback className="bg-primary/10 text-primary font-bold text-xl md:text-2xl">
                   {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : <UserCircle2 className="h-10 w-10"/>}
                 </AvatarFallback>
               </Avatar>
               <div>
-                <CardTitle className="text-xl md:text-2xl text-foreground">Редактиране на Вашия Профил</CardTitle>
-                <CardDescription className="text-muted-foreground">Поддържайте личната си информация и предпочитания актуални.</CardDescription>
+                <CardTitle className="text-xl md:text-2xl font-extrabold tracking-tight text-foreground">
+                  Редактиране на Профила
+                </CardTitle>
+                <CardDescription className="text-sm text-muted-foreground mt-0.5">
+                  Управлявайте Вашите лични данни, настройки и предпочитания за търсене.
+                </CardDescription>
               </div>
             </div>
           </CardHeader>
 
-          <CardContent className="p-6 space-y-8">
-            <div>
-                <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center">
-                    <UserCircle2 className="mr-2 h-5 w-5 text-primary" />
+          <CardContent className="p-6 md:p-8 space-y-8">
+            {/* Section: Personal Info */}
+            <div className="space-y-4">
+                <h3 className="text-base font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+                    <UserCircle2 className="h-5 w-5 text-primary" />
                     Лична информация
                 </h3>
-                <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                     control={form.control}
                     name="name"
                     render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Вашите имена</FormLabel>
+                        <FormItem className="sm:col-span-2">
+                        <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Вашите имена</FormLabel>
                         <FormControl>
-                            <Input placeholder="Вашето пълно име" {...field} className="text-base"/>
+                            <Input placeholder="Вашето пълно име" {...field} className="rounded-xl h-11 text-sm bg-muted/30 border-border/70 focus:border-primary"/>
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -257,25 +257,28 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                     name="email"
                     render={({ field }) => (
                         <FormItem>
-                        <FormLabel>Имейл адрес</FormLabel>
+                        <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Имейл адрес</FormLabel>
                         <FormControl>
-                            <Input type="email" placeholder="vashiat.email@example.com" {...field} readOnly disabled className="text-base bg-muted/50 cursor-not-allowed"/>
+                            <Input type="email" placeholder="vashiat.email@example.com" {...field} readOnly disabled className="rounded-xl h-11 text-sm bg-muted/50 cursor-not-allowed border-border/70"/>
                         </FormControl>
-                        <FormDescription>Имейлът не може да бъде променян оттук.</FormDescription>
+                        <FormDescription className="text-[11px]">Имейлът е свързан с Вашия акаунт.</FormDescription>
                         <FormMessage />
                         </FormItem>
                     )}
                     />
-                     <FormField
+                    <FormField
                       control={form.control}
                       name="phoneNumber"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center"><Phone className="mr-2 h-4 w-4 text-muted-foreground" />Телефонен номер</FormLabel>
+                          <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
+                            <Phone className="mr-1.5 h-3.5 w-3.5" />Телефонен номер
+                          </FormLabel>
                           <FormControl>
                             <Input
                               type="tel"
                               placeholder="+359..."
+                              className="rounded-xl h-11 text-sm bg-muted/30 border-border/70 focus:border-primary"
                               {...field}
                               onChange={(e) => {
                                 const prefix = '+359';
@@ -290,277 +293,297 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                               }}
                             />
                           </FormControl>
-                           <FormDescription>Формат: +359xxxxxxxxx</FormDescription>
+                          <FormDescription className="text-[11px]">Формат: +359xxxxxxxxx (9 цифри)</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-                    <FormItem>
-                        <FormLabel>Парола</FormLabel>
-                         <Popover open={isPasswordPopoverOpen} onOpenChange={setIsPasswordPopoverOpen}>
-                            <PopoverTrigger asChild>
-                               <Button variant="outline" type="button">
-                                  <KeyRound className="mr-2 h-4 w-4" />
-                                  Смяна на парола
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-80">
-                                <div className="grid gap-4">
-                                <div className="space-y-2">
-                                    <h4 className="font-medium leading-none">Смяна на парола</h4>
-                                    <p className="text-sm text-muted-foreground">
-                                    Въведете нова парола за Вашия акаунт.
-                                    </p>
-                                </div>
-                                <div className="grid gap-2">
-                                    <div className="grid grid-cols-3 items-center gap-4">
-                                        <Label htmlFor="new-password">Нова парола</Label>
-                                        <Input
-                                            id="new-password"
-                                            type="password"
-                                            value={newPassword}
-                                            onChange={(e) => setNewPassword(e.target.value)}
-                                            className="col-span-2 h-8"
-                                        />
-                                    </div>
-                                    <div className="grid grid-cols-3 items-center gap-4">
-                                        <Label htmlFor="confirm-password">Потвърди</Label>
-                                        <Input
-                                            id="confirm-password"
-                                            type="password"
-                                            value={confirmPassword}
-                                            onChange={(e) => setConfirmPassword(e.target.value)}
-                                            className="col-span-2 h-8"
-                                        />
-                                    </div>
-                                     {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
-                                </div>
-                                <Button onClick={handlePasswordChange} disabled={isChangingPassword}>
-                                     {isChangingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                     Запази новата парола
-                                </Button>
-                                </div>
-                            </PopoverContent>
-                         </Popover>
-                    </FormItem>
-                     <FormItem className="pt-2">
-                        <FormLabel className="flex items-center">
-                            <MailCheck className="mr-2 h-4 w-4 text-muted-foreground" />
-                            Абонамент за бюлетин
-                        </FormLabel>
-                        {newsletterSubscriptionStatus === null ? (
-                            <p className="text-sm text-muted-foreground pt-1">Зареждане на статус...</p>
-                        ) : newsletterSubscriptionStatus ? (
-                            <p className="text-sm text-foreground pt-1">Да, абонирани сте.</p>
-                        ) : (
-                            <div className="pt-1">
-                                <p className="text-sm text-foreground mb-2">Не, не сте абонирани.</p>
-                                <Button
-                                    type="button"
-                                    onClick={handleSubscribeToNewsletter}
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={isSubscribingToNewsletter || !userProfile.email}
-                                >
-                                    {isSubscribingToNewsletter && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                    Абонирай ме за бюлетина
-                                </Button>
+                </div>
+
+                {/* Password & Security */}
+                <div className="pt-2 flex flex-wrap items-center gap-3">
+                    <Popover open={isPasswordPopoverOpen} onOpenChange={setIsPasswordPopoverOpen}>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" type="button" className="rounded-xl border-border/70 hover:bg-muted/50 font-semibold text-xs py-2 px-4 shadow-sm">
+                              <KeyRound className="mr-2 h-4 w-4 text-primary" />
+                              Смяна на парола
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-80 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl p-5">
+                            <div className="space-y-4">
+                              <div className="space-y-1">
+                                  <h4 className="font-bold text-sm leading-none flex items-center gap-2 text-foreground">
+                                    <ShieldCheck className="h-4 w-4 text-primary" />
+                                    Нова парола
+                                  </h4>
+                                  <p className="text-xs text-muted-foreground">
+                                    Въведете нова сигурна парола за профила.
+                                  </p>
+                              </div>
+                              <div className="space-y-2.5">
+                                  <div className="space-y-1">
+                                      <Label htmlFor="new-password" className="text-xs font-medium">Нова парола</Label>
+                                      <Input
+                                          id="new-password"
+                                          type="password"
+                                          value={newPassword}
+                                          onChange={(e) => setNewPassword(e.target.value)}
+                                          className="rounded-xl h-9 text-xs"
+                                      />
+                                  </div>
+                                  <div className="space-y-1">
+                                      <Label htmlFor="confirm-password" className="text-xs font-medium">Потвърди паролата</Label>
+                                      <Input
+                                          id="confirm-password"
+                                          type="password"
+                                          value={confirmPassword}
+                                          onChange={(e) => setConfirmPassword(e.target.value)}
+                                          className="rounded-xl h-9 text-xs"
+                                      />
+                                  </div>
+                                  {passwordError && <p className="text-xs text-destructive font-medium">{passwordError}</p>}
+                              </div>
+                              <Button onClick={handlePasswordChange} disabled={isChangingPassword} className="w-full rounded-xl text-xs py-2 font-bold shadow-md">
+                                  {isChangingPassword && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                                  Запази новата парола
+                              </Button>
                             </div>
-                        )}
-                        <FormDescription>
-                          {newsletterSubscriptionStatus ? 'Получавате нашите последни новини и оферти.' : 'Можете да се абонирате и от футъра на сайта или при регистрация.'}
-                        </FormDescription>
-                      </FormItem>
+                        </PopoverContent>
+                    </Popover>
+
+                    {/* Newsletter Subscription Status */}
+                    {newsletterSubscriptionStatus ? (
+                      <Badge variant="outline" className="rounded-xl px-3 py-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1.5">
+                        <MailCheck className="h-3.5 w-3.5" />
+                        Абониран за бюлетин
+                      </Badge>
+                    ) : (
+                      <Button
+                          type="button"
+                          onClick={handleSubscribeToNewsletter}
+                          variant="ghost"
+                          size="sm"
+                          className="rounded-xl text-xs font-semibold hover:bg-muted/50 text-muted-foreground"
+                          disabled={isSubscribingToNewsletter || !userProfile.email}
+                      >
+                          {isSubscribingToNewsletter ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <MailCheck className="mr-2 h-3.5 w-3.5 text-primary" />}
+                          Абонирай се за оферти
+                      </Button>
+                    )}
                 </div>
             </div>
 
-            <div className="border-t border-border/30 pt-6">
-                <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center">
-                    <Sparkles className="mr-2 h-5 w-5 text-primary" />
-                    Предпочитания
+            {/* Section: Preferences */}
+            <div className="border-t border-border/40 pt-6 space-y-6">
+                <h3 className="text-base font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-primary" />
+                    Предпочитания & Търсене
                 </h3>
-                <div className="space-y-6">
-                <FormField
-                    control={form.control}
-                    name="favoriteServices"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                        <FormLabel className="flex items-center"><Heart className="mr-2 h-4 w-4 text-muted-foreground" />Любими услуги</FormLabel>
-                        <Popover open={servicePopoverOpen} onOpenChange={setServicePopoverOpen}>
-                            <PopoverTrigger asChild>
-                            <Button variant="outline" role="combobox" aria-expanded={servicePopoverOpen} className="w-full justify-between text-base">
-                                {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? 'а': 'и'} услуг${field.value.length === 1 ? 'а': 'и'}` : "Изберете услуги..."}
-                                <Sparkles className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                            <Command>
-                                <CommandInput placeholder="Търсене на услуги..." />
-                                <CommandList>
-                                <CommandEmpty>Няма намерени услуги.</CommandEmpty>
-                                <CommandGroup>
-                                    {mockServices.map((service) => {
-                                    const isSelected = field.value?.includes(service.name);
-                                    return (
-                                        <CommandItem
-                                        key={service.id}
-                                        value={service.name}
-                                        onSelect={() => {
-                                            const currentServices = field.value || [];
-                                            if (isSelected) {
-                                            form.setValue('favoriteServices', currentServices.filter(s => s !== service.name), { shouldDirty: true, shouldValidate: true });
-                                            } else {
-                                            form.setValue('favoriteServices', [...currentServices, service.name], { shouldDirty: true, shouldValidate: true });
-                                            }
-                                        }}
-                                        >
-                                        <Checkbox checked={isSelected} className="mr-2" />
-                                        {service.name}
-                                        </CommandItem>
-                                    );
-                                    })}
-                                </CommandGroup>
-                                </CommandList>
-                            </Command>
-                            </PopoverContent>
-                        </Popover>
-                        <FormDescription>Изберете Вашите предпочитани типове услуги.</FormDescription>
-                        <div className="flex flex-wrap gap-2 pt-1">
-                            {field.value?.map(serviceName => (
-                            <Badge key={serviceName} variant="secondary" className="flex items-center text-sm py-1 px-2.5 rounded-md">
-                                {serviceName}
-                                <button
-                                type="button"
-                                aria-label={`Премахни ${serviceName}`}
-                                className="ml-1.5 rounded-full outline-none ring-offset-background focus:ring-1 focus:ring-ring focus:ring-offset-1"
-                                onClick={() => {
-                                    form.setValue('favoriteServices', (field.value || []).filter(s => s !== serviceName), { shouldDirty: true, shouldValidate: true });
-                                }}
-                                >
-                                <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground transition-colors" />
-                                </button>
-                            </Badge>
-                            ))}
-                        </div>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
+                
+                <div className="space-y-5">
+                  <FormField
+                      control={form.control}
+                      name="favoriteServices"
+                      render={({ field }) => (
+                          <FormItem className="flex flex-col">
+                          <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
+                            <Heart className="mr-1.5 h-3.5 w-3.5 text-primary" />Любими категории и услуги
+                          </FormLabel>
+                          <Popover open={servicePopoverOpen} onOpenChange={setServicePopoverOpen}>
+                              <PopoverTrigger asChild>
+                              <Button variant="outline" role="combobox" aria-expanded={servicePopoverOpen} className="w-full justify-between rounded-xl h-11 text-sm bg-muted/30 border-border/70 font-normal">
+                                  {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? 'а': 'и'} услуг${field.value.length === 1 ? 'а': 'и'}` : "Изберете предпочитани услуги..."}
+                                  <Sparkles className="ml-2 h-4 w-4 shrink-0 opacity-50 text-primary" />
+                              </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl" align="start">
+                              <Command className="rounded-2xl">
+                                  <CommandInput placeholder="Търсене на услуги..." className="text-sm" />
+                                  <CommandList>
+                                  <CommandEmpty>Няма намерени услуги.</CommandEmpty>
+                                  <CommandGroup>
+                                      {mockServices.map((service) => {
+                                      const isSelected = field.value?.includes(service.name);
+                                      return (
+                                          <CommandItem
+                                          key={service.id}
+                                          value={service.name}
+                                          onSelect={() => {
+                                              const currentServices = field.value || [];
+                                              if (isSelected) {
+                                              form.setValue('favoriteServices', currentServices.filter(s => s !== service.name), { shouldDirty: true, shouldValidate: true });
+                                              } else {
+                                              form.setValue('favoriteServices', [...currentServices, service.name], { shouldDirty: true, shouldValidate: true });
+                                              }
+                                          }}
+                                          className="rounded-lg cursor-pointer"
+                                          >
+                                          <Checkbox checked={isSelected} className="mr-2 rounded-md" />
+                                          {service.name}
+                                          </CommandItem>
+                                      );
+                                      })}
+                                  </CommandGroup>
+                                  </CommandList>
+                              </Command>
+                              </PopoverContent>
+                          </Popover>
+                          {field.value && field.value.length > 0 && (
+                            <div className="flex flex-wrap gap-2 pt-2">
+                                {field.value?.map(serviceName => (
+                                <Badge key={serviceName} variant="secondary" className="flex items-center text-xs py-1 px-3 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all">
+                                    {serviceName}
+                                    <button
+                                    type="button"
+                                    aria-label={`Премахни ${serviceName}`}
+                                    className="ml-1.5 rounded-full outline-none hover:text-destructive transition-colors"
+                                    onClick={() => {
+                                        form.setValue('favoriteServices', (field.value || []).filter(s => s !== serviceName), { shouldDirty: true, shouldValidate: true });
+                                    }}
+                                    >
+                                    <X className="h-3 w-3" />
+                                    </button>
+                                </Badge>
+                                ))}
+                            </div>
+                          )}
+                          <FormMessage />
+                          </FormItem>
+                      )}
+                      />
 
-                    <FormField
-                    control={form.control}
-                    name="priceRange"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel className="flex items-center"><Tag className="mr-2 h-4 w-4 text-muted-foreground" />Предпочитан ценови диапазон</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || ANY_PRICE_FORM_VALUE}>
-                            <FormControl>
-                                <SelectTrigger className="text-base">
-                                <SelectValue placeholder="Изберете ценови диапазон" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                <SelectItem value={ANY_PRICE_FORM_VALUE}>Всякакъв</SelectItem>
-                                <SelectItem value="cheap">Евтино ($)</SelectItem>
-                                <SelectItem value="moderate">Умерено ($$)</SelectItem>
-                                <SelectItem value="expensive">Скъпо ($$$)</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField
+                        control={form.control}
+                        name="priceRange"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
+                              <Tag className="mr-1.5 h-3.5 w-3.5" />Предпочитан ценови клас
+                            </FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value || ANY_PRICE_FORM_VALUE}>
+                                <FormControl>
+                                    <SelectTrigger className="rounded-xl h-11 text-sm bg-muted/30 border-border/70">
+                                    <SelectValue placeholder="Изберете ценови клас" />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent className="rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl">
+                                    <SelectItem value={ANY_PRICE_FORM_VALUE} className="rounded-lg">Всички категории</SelectItem>
+                                    <SelectItem value="cheap" className="rounded-lg">Бюджетно (€)</SelectItem>
+                                    <SelectItem value="moderate" className="rounded-lg">Умерено (€€)</SelectItem>
+                                    <SelectItem value="expensive" className="rounded-lg">Премиум (€€€)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
 
-                    <FormField
-                    control={form.control}
-                    name="preferredLocations"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                        <FormLabel className="flex items-center"><MapPin className="mr-2 h-4 w-4 text-muted-foreground" />Предпочитани местоположения (Градове)</FormLabel>
-                        <Popover open={locationPopoverOpen} onOpenChange={setLocationPopoverOpen}>
-                            <PopoverTrigger asChild>
-                            <Button variant="outline" role="combobox" aria-expanded={locationPopoverOpen} className="w-full justify-between text-base">
-                                {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? '' : 'и'} град${field.value.length === 1 ? '' : 'а'}` : "Изберете градове..."}
-                                <MapPin className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                            <Command>
-                                <CommandInput placeholder="Търсене на градове..." />
-                                <CommandList>
-                                <CommandEmpty>Няма намерени градове.</CommandEmpty>
-                                <CommandGroup>
-                                    {allBulgarianCities.map((city) => {
-                                    const isSelected = field.value?.includes(city);
-                                    return (
-                                        <CommandItem
-                                        key={city}
-                                        value={city}
-                                        onSelect={() => {
-                                            const currentCities = field.value || [];
-                                            if (isSelected) {
-                                            form.setValue('preferredLocations', currentCities.filter(c => c !== city), { shouldDirty: true, shouldValidate: true });
-                                            } else {
-                                            form.setValue('preferredLocations', [...currentCities, city], { shouldDirty: true, shouldValidate: true });
-                                            }
-                                        }}
-                                        >
-                                        <Checkbox checked={isSelected} className="mr-2" />
-                                        {city}
-                                        </CommandItem>
-                                    );
-                                    })}
-                                </CommandGroup>
-                                </CommandList>
-                            </Command>
-                            </PopoverContent>
-                        </Popover>
-                        <FormDescription>Изберете градовете, които предпочитате за услуги.</FormDescription>
-                        <div className="flex flex-wrap gap-2 pt-1">
-                            {field.value?.map(cityName => (
-                            <Badge key={cityName} variant="secondary" className="flex items-center text-sm py-1 px-2.5 rounded-md">
-                                {cityName}
-                                <button
-                                type="button"
-                                aria-label={`Премахни ${cityName}`}
-                                className="ml-1.5 rounded-full outline-none ring-offset-background focus:ring-1 focus:ring-ring focus:ring-offset-1"
-                                onClick={() => {
-                                    form.setValue('preferredLocations', (field.value || []).filter(c => c !== cityName), { shouldDirty: true, shouldValidate: true });
-                                }}
-                                >
-                                <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground transition-colors" />
-                                </button>
-                            </Badge>
-                            ))}
-                        </div>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
+                        <FormField
+                        control={form.control}
+                        name="preferredLocations"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                            <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
+                              <MapPin className="mr-1.5 h-3.5 w-3.5 text-primary" />Предпочитани градове
+                            </FormLabel>
+                            <Popover open={locationPopoverOpen} onOpenChange={setLocationPopoverOpen}>
+                                <PopoverTrigger asChild>
+                                <Button variant="outline" role="combobox" aria-expanded={locationPopoverOpen} className="w-full justify-between rounded-xl h-11 text-sm bg-muted/30 border-border/70 font-normal">
+                                    {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? '' : 'и'} град${field.value.length === 1 ? '' : 'а'}` : "Изберете градове..."}
+                                    <MapPin className="ml-2 h-4 w-4 shrink-0 opacity-50 text-primary" />
+                                </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl" align="start">
+                                <Command className="rounded-2xl">
+                                    <CommandInput placeholder="Търсене на градове..." className="text-sm" />
+                                    <CommandList>
+                                    <CommandEmpty>Няма намерени градове.</CommandEmpty>
+                                    <CommandGroup>
+                                        {allBulgarianCities.map((city) => {
+                                        const isSelected = field.value?.includes(city);
+                                        return (
+                                            <CommandItem
+                                            key={city}
+                                            value={city}
+                                            onSelect={() => {
+                                                const currentCities = field.value || [];
+                                                if (isSelected) {
+                                                form.setValue('preferredLocations', currentCities.filter(c => c !== city), { shouldDirty: true, shouldValidate: true });
+                                                } else {
+                                                form.setValue('preferredLocations', [...currentCities, city], { shouldDirty: true, shouldValidate: true });
+                                                }
+                                            }}
+                                            className="rounded-lg cursor-pointer"
+                                            >
+                                            <Checkbox checked={isSelected} className="mr-2 rounded-md" />
+                                            {city}
+                                            </CommandItem>
+                                        );
+                                        })}
+                                    </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                                </PopoverContent>
+                            </Popover>
+                            {field.value && field.value.length > 0 && (
+                              <div className="flex flex-wrap gap-2 pt-2">
+                                  {field.value?.map(cityName => (
+                                  <Badge key={cityName} variant="secondary" className="flex items-center text-xs py-1 px-3 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all">
+                                      {cityName}
+                                      <button
+                                      type="button"
+                                      aria-label={`Премахни ${cityName}`}
+                                      className="ml-1.5 rounded-full outline-none hover:text-destructive transition-colors"
+                                      onClick={() => {
+                                          form.setValue('preferredLocations', (field.value || []).filter(c => c !== cityName), { shouldDirty: true, shouldValidate: true });
+                                      }}
+                                      >
+                                      <X className="h-3 w-3" />
+                                      </button>
+                                  </Badge>
+                                  ))}
+                              </div>
+                            )}
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                      </div>
                 </div>
             </div>
           </CardContent>
-          <CardFooter className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between border-t border-border/30 p-6">
-            <Button type="submit" className="w-full sm:w-auto text-lg py-3" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Запазване...' : 'Запази промените'}
+
+          <CardFooter className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between border-t border-border/40 p-6 md:p-8 bg-muted/20 gap-4">
+            <Button type="submit" size="lg" className="w-full sm:w-auto text-sm py-5 px-8 rounded-xl font-bold shadow-md hover:shadow-lg transition-all" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Запазване...
+                  </>
+                ) : (
+                  <>
+                    <UserCheck className="mr-2 h-4 w-4" /> Запази промените
+                  </>
+                )}
             </Button>
+
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive" type="button" className="w-full sm:w-auto mt-4 sm:mt-0" disabled={userProfile.deactivationRequested}>
+                <Button variant="ghost" type="button" className="w-full sm:w-auto text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl font-semibold" disabled={userProfile.deactivationRequested}>
                   <UserX className="mr-2 h-4 w-4" />
-                  {userProfile.deactivationRequested ? 'Заявката е изпратена' : 'Заявка за деактивиране'}
+                  {userProfile.deactivationRequested ? 'Заявката за деактивиране е изпратена' : 'Заявка за деактивиране на акаунт'}
                 </Button>
               </AlertDialogTrigger>
-              <AlertDialogContent>
+              <AlertDialogContent className="rounded-3xl border-border/70 bg-card/95 backdrop-blur-xl shadow-2xl p-6 md:p-8">
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Сигурни ли сте?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Това действие ще изпрати заявка до администратор за изтриване на Вашия профил. След като бъде одобрена, тази операция е необратима и всички Ваши данни ще бъдат премахнати.
+                  <AlertDialogTitle className="text-xl font-extrabold text-foreground">Сигурни ли сте, че искате деактивиране?</AlertDialogTitle>
+                  <AlertDialogDescription className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                    Това действие ще изпрати заявка до администратор за деактивиране на Вашия профил. След одобрение, всички лични данни и настройки ще бъдат премахнати.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Отказ</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDeactivationRequest} disabled={isRequestingDeactivation}>
+                <AlertDialogFooter className="mt-6 gap-3">
+                  <AlertDialogCancel className="rounded-xl">Отказ</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeactivationRequest} disabled={isRequestingDeactivation} className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">
                     {isRequestingDeactivation && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Потвърди заявката
                   </AlertDialogAction>

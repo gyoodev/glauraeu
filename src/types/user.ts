@@ -25,4 +25,6 @@ export interface UserProfile {
   businessPlusPackageId?: string; // Package ID or identifier
   businessplus?: boolean; // New field for Business+ status
   previousRole?: 'business' | 'customer' | 'admin'; // Role to restore when Business+ expires
+  glowPoints?: number; // Gamified points earned from check-ins & bookings
+  maxStreak?: number; // Longest check-in streak achieved
 }

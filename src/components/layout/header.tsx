@@ -6,9 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect, type ReactNode, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
-import { Menu, Sparkles as AppIcon, User, LogOut, Bell, LogIn, Sun, Moon, LayoutDashboard, Laptop, Smartphone } from 'lucide-react';
+import { Menu, Sparkles as AppIcon, User, LogOut, Bell, LogIn, Sun, Moon, LayoutDashboard, Laptop, Smartphone, Flame } from 'lucide-react';
 import { auth, getUserProfile, getUserNotifications, markAllUserNotificationsAsRead, markNotificationAsRead, firestore } from '@/lib/firebase';
-import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
 import { collection, query, where, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import type { Notification } from '@/types';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -288,6 +287,15 @@ export function Header() {
             </DropdownMenu>
           )}
 
+          {isLoggedIn && (
+            <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex rounded-xl text-xs font-bold text-orange-500 hover:bg-orange-500/10 hover:text-orange-600 transition-colors px-2.5">
+              <Link href="/account#daily-checkin" title="Daily Check-in">
+                <Flame className="h-4 w-4 mr-1 text-orange-500 animate-pulse" />
+                Check-in
+              </Link>
+            </Button>
+          )}
+
           {isLoggedIn && userRole === 'admin' && (
             <Button variant="ghost" size="icon" asChild className="hidden md:inline-flex rounded-xl">
               <Link href="/admin" aria-label="Админ панел">
@@ -413,6 +421,11 @@ export function Header() {
 
                 {isLoggedIn ? (
                   <>
+                    <Button variant="ghost" asChild className="justify-start text-base py-3 text-orange-500 hover:text-orange-600 hover:bg-orange-500/10 font-bold" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Link href="/account#daily-checkin">
+                            <Flame className="mr-2 h-5 w-5 text-orange-500" /> Daily Check-in
+                        </Link>
+                    </Button>
                     <Button variant="outline" asChild className="justify-start text-base py-3" onClick={() => setIsMobileMenuOpen(false)}>
                         <Link href="/account">
                             <User className="mr-2 h-4 w-4" /> Профил

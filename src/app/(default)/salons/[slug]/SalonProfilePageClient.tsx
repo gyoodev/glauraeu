@@ -617,7 +617,7 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
     <div className="container mx-auto px-4 py-6">
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="w-full">
-          <div className="mb-6 p-6 bg-card rounded-lg shadow-lg">
+          <div className="mb-6 p-6 md:p-8 bg-card/85 backdrop-blur-xl rounded-3xl border border-border/70 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     {allBadges.length > 0 && (
@@ -915,17 +915,17 @@ export default function SalonProfilePageClient({ initialSalon }: SalonProfilePag
             )}
 
             <Tabs defaultValue="info" className="w-full">
-              <TabsList className="inline-flex h-auto w-full flex-wrap items-center justify-center rounded-lg bg-muted p-1.5 text-muted-foreground mb-6 gap-1.5">
-                <TabsTrigger value="info" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg"><Info className="mr-2 h-4 w-4" />Информация</TabsTrigger>
-                <TabsTrigger value="services" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg"><Sparkles className="mr-2 h-4 w-4" />Услуги</TabsTrigger>
-                <TabsTrigger value="reviews" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg"><MessageSquare className="mr-2 h-4 w-4" />Отзиви</TabsTrigger>
-                <TabsTrigger value="gallery" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg"><ImageIcon className="mr-2 h-4 w-4" />Галерия</TabsTrigger>
+              <TabsList className="inline-flex h-auto w-full flex-wrap items-center justify-center rounded-2xl bg-muted/60 backdrop-blur-md p-1.5 text-muted-foreground mb-6 gap-1.5 border border-border/70 shadow-sm">
+                <TabsTrigger value="info" className="rounded-xl px-5 py-2.5 text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md"><Info className="mr-2 h-4 w-4" />Информация</TabsTrigger>
+                <TabsTrigger value="services" className="rounded-xl px-5 py-2.5 text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md"><Sparkles className="mr-2 h-4 w-4" />Услуги</TabsTrigger>
+                <TabsTrigger value="reviews" className="rounded-xl px-5 py-2.5 text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md"><MessageSquare className="mr-2 h-4 w-4" />Отзиви</TabsTrigger>
+                <TabsTrigger value="gallery" className="rounded-xl px-5 py-2.5 text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md"><ImageIcon className="mr-2 h-4 w-4" />Галерия</TabsTrigger>
                 {(salon.videos?.length || 0) > 0 && (
-                    <TabsTrigger value="videos" className="inline-flex items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-lg"><Video className="mr-2 h-4 w-4" />Видео</TabsTrigger>
+                    <TabsTrigger value="videos" className="rounded-xl px-5 py-2.5 text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md"><Video className="mr-2 h-4 w-4" />Видео</TabsTrigger>
                 )}
               </TabsList>
 
-              <TabsContent value="info" className="mt-0 md:mt-0 bg-card p-6 rounded-lg shadow-md">
+              <TabsContent value="info" className="mt-0 md:mt-0 bg-card/85 backdrop-blur-xl p-6 md:p-8 rounded-3xl border border-border/70 shadow-xl">
                 <h3 className="text-xl font-semibold mb-4 text-foreground">Информация за Салона</h3>
                 <div className="space-y-4">
                   <div className="flex items-center text-sm text-muted-foreground">

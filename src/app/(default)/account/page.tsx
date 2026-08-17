@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect, type ReactNode, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { UserProfileForm } from '@/components/user/user-profile-form';
 import { BookingHistoryItem } from '@/components/user/booking-history-item';
 import { ReviewCard } from '@/components/salon/review-card';
@@ -11,12 +10,31 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import type { UserProfile, Booking, Review, Salon, Payment } from '@/types';
-import { UserCircle, UserCircle2, History, Edit3, AlertTriangle, MessageSquareText, Heart, Briefcase, Star, Settings2, CalendarCheck, Flame, CreditCard } from 'lucide-react';
+import { 
+  UserCircle, 
+  UserCircle2, 
+  History, 
+  Edit3, 
+  AlertTriangle, 
+  MessageSquareText, 
+  Heart, 
+  Briefcase, 
+  Star, 
+  Settings2, 
+  Flame, 
+  CreditCard,
+  Crown,
+  Sparkles,
+  CalendarCheck,
+  CheckCircle2,
+  Building2,
+  ArrowRight
+} from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { auth, getUserProfile, getNewsletterSubscriptionStatus, getUserBookings, getUserPayments, firestore } from '@/lib/firebase';
-import { doc, setDoc, collection, query, where, getDocs, Timestamp, orderBy, getDoc as getFirestoreDoc, updateDoc, arrayRemove, arrayUnion, addDoc } from 'firebase/firestore';
+import { doc, collection, query, where, getDocs, Timestamp, orderBy, getDoc as getFirestoreDoc, updateDoc, arrayRemove, arrayUnion, addDoc } from 'firebase/firestore';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
@@ -35,18 +53,17 @@ interface AccountPageError extends Error {
   details?: string;
 }
 
-function getRoleDisplayName(role?: string) {
+function getRoleBadge(role?: string) {
   switch (role) {
     case 'admin':
-      return 'Администратор';
-    case 'business':
-      return 'Бизнес';
+      return { label: 'Администратор', icon: Settings2, className: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30' };
     case 'business+':
-      return 'Бизнес+';
+      return { label: 'Бизнес+ Премиум', icon: Crown, className: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 shadow-sm' };
+    case 'business':
+      return { label: 'Бизнес Партньор', icon: Briefcase, className: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30' };
     case 'customer':
-      return 'Клиент';
     default:
-      return role === 'business+' ? 'Бизнес+' : 'Потребител';
+      return { label: 'Клиент', icon: Star, className: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' };
   }
 }
 
@@ -62,141 +79,131 @@ export default function AccountPage() {
   const [newsletterSubscriptionStatus, setNewsletterStatus] = useState<boolean | null>(null);
   const [favoriteSalonDetails, setFavoriteSalonDetails] = useState<Salon[]>([]);
   const [isLoadingFavorites, setIsLoadingFavorites] = useState(false);
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
 
-
-  const handleDailyCheckIn = useCallback(async (uid: string, profileData: UserProfile) => {
+  const handleExplicitCheckIn = async () => {
+    if (!currentUser || !userProfile) return;
     const todayStr = format(new Date(), 'yyyy-MM-dd');
-    const lastCheckIn = profileData.dailyCheckIns?.[profileData.dailyCheckIns.length - 1];
+    if (userProfile.dailyCheckIns?.includes(todayStr)) {
+      toast({
+        title: "Вече сте маркирали за днес!",
+        description: "Вашият дневен бонус вече е получен.",
+      });
+      return;
+    }
 
-    if (lastCheckIn !== todayStr) {
+    setIsCheckingIn(true);
+    try {
+      const userDocRef = doc(firestore, 'users', currentUser.uid);
+      const updatedCheckIns = [...(userProfile.dailyCheckIns || []), todayStr];
+      const newPoints = (userProfile.glowPoints || 0) + 10;
+      const newMaxStreak = Math.max(userProfile.maxStreak || 0, updatedCheckIns.length);
+
+      await updateDoc(userDocRef, {
+        dailyCheckIns: arrayUnion(todayStr),
+        glowPoints: newPoints,
+        maxStreak: newMaxStreak,
+        lastUpdatedAt: new Date().toISOString(),
+      });
+
       try {
-        const userDocRef = doc(firestore, 'users', uid);
-        await updateDoc(userDocRef, {
-            dailyCheckIns: arrayUnion(todayStr)
-        });
-        
-        // After successful check-in, create a notification
-        const updatedDailyCheckIns = [...(profileData.dailyCheckIns || []), todayStr];
-        const newStreak = updatedDailyCheckIns.length; // Simplified streak for notification
-        
         await addDoc(collection(firestore, 'notifications'), {
-            userId: uid,
-            message: `Успешен Daily Check-in! Имате ${newStreak} ${newStreak === 1 ? 'ден' : 'дни'} в серията си. Продължавайте в същия дух!`,
-            link: '/account#daily-checkin',
-            read: false,
-            createdAt: Timestamp.now(),
-            type: 'info',
+          userId: currentUser.uid,
+          message: `Успешен Daily Check-in! Получихте +10 Glow Точки. Продължавайте серията си!`,
+          link: '/account#daily-checkin',
+          read: false,
+          createdAt: Timestamp.now(),
+          type: 'info',
         });
-
-        // Optimistically update local state
-        setUserProfile(prev => prev ? { ...prev, dailyCheckIns: updatedDailyCheckIns } : null);
-      } catch (error) {
-        console.error("Failed to record daily check-in:", error);
+      } catch (notifErr) {
+        console.debug("Notification write failed:", notifErr);
       }
-    }
-  }, []);
 
-  const fetchNewsletterStatus = async (email: string | undefined | null) => {
-    if (email) {
-      const subStatus = await getNewsletterSubscriptionStatus(email);
-      setNewsletterStatus(subStatus);
-    } else {
-      setNewsletterStatus(false);
+      setUserProfile(prev => prev ? {
+        ...prev,
+        dailyCheckIns: updatedCheckIns,
+        glowPoints: newPoints,
+        maxStreak: newMaxStreak,
+      } : null);
+
+      toast({
+        title: "🔥 Успешен Check-in!",
+        description: "Получихте +10 Glow Точки! Серията Ви продължава.",
+      });
+    } catch (err: any) {
+      console.error("Check-in error:", err);
+      toast({
+        title: "Грешка при Check-in",
+        description: err.message || "Моля, опитайте отново.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCheckingIn(false);
     }
   };
 
-  const handleSubscriptionChange = async () => {
+  const handleSubscriptionChange = useCallback(() => {
     if (userProfile?.email) {
-      await fetchNewsletterStatus(userProfile.email);
+      getNewsletterSubscriptionStatus(userProfile.email).then(setNewsletterStatus);
     }
-  };
+  }, [userProfile?.email]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setIsLoading(true);
-      setFetchError(null);
-      setNewsletterStatus(null);
-      if (user && user.uid) {
-        setCurrentUser(user);
+      setCurrentUser(user);
+      if (user) {
+        setIsLoading(true);
+        setFetchError(null);
         try {
-          let profileData = await getUserProfile(user.uid);
+          const profile = await getUserProfile(user.uid);
+          setUserProfile(profile);
 
-          if (!profileData && user.email) {
-            const usersQuery = query(collection(firestore, 'users'), where('email', '==', user.email));
-            const querySnapshot = await getDocs(usersQuery);
-            if (!querySnapshot.empty) {
-              const userDoc = querySnapshot.docs[0];
-              profileData = { id: userDoc.id, ...userDoc.data() } as UserProfile;
-            }
+          if (profile?.email) {
+            getNewsletterSubscriptionStatus(profile.email)
+              .then(status => setNewsletterStatus(status))
+              .catch(err => console.error("Error fetching newsletter status:", err));
           }
 
-          if (profileData) {
-            setUserProfile(profileData as UserProfile);
-            await fetchNewsletterStatus(profileData.email);
-            await handleDailyCheckIn(user.uid, profileData); // Handle daily check-in
-          } else {
-            const newUserDocRef = doc(firestore, 'users', user.uid);
-            const todayStr = format(new Date(), 'yyyy-MM-dd');
-            const dataToSave: Omit<UserProfile, 'id' | 'createdAt'> & { createdAt: Timestamp; userId: string; } = {
-              userId: user.uid,
-              name: user.displayName || 'Потребител',
-              email: user.email || '',
-              profilePhotoUrl: user.photoURL || '',
-              preferences: { favoriteServices: [], priceRange: '', preferredLocations: [], favoriteSalons: [] },
-              role: 'customer',
-              createdAt: Timestamp.fromDate(new Date()),
-              dailyCheckIns: [todayStr],
-            };
-            await setDoc(newUserDocRef, dataToSave);
-            const newProfile = {
-              id: user.uid,
-              ...dataToSave,
-              createdAt: dataToSave.createdAt.toDate().toISOString(),
-            } as UserProfile;
-            setUserProfile(newProfile);
-            await fetchNewsletterStatus(newProfile.email);
-          }
-
-          const userBookings = await getUserBookings(user.uid); 
+          const [userBookings, userPaymentsList] = await Promise.all([
+            getUserBookings(user.uid),
+            getUserPayments(user.uid),
+          ]);
           setBookings(userBookings);
+          setPayments(userPaymentsList);
 
-          const userPayments = await getUserPayments(user.uid);
-          setPayments(userPayments);
-
-        } catch (e: unknown) {
-          console.error("Error fetching/creating user profile or bookings:", e);
-          const typedError = e as AccountPageError;
-          setFetchError(typedError);
-
-          if (typedError.code === 'permission-denied') {
-            const specificMessage = "ГРЕШКА: Липсват права за достъп до Firestore! Моля, проверете Firestore Security Rules.";
-            setFetchError({ name: "FirestorePermissionError", message: specificMessage, customMessage: specificMessage });
-          } else if (e instanceof Error) {
-             setFetchError({ name: e.name, message: e.message, customMessage: "Възникна неочаквана грешка при зареждане на данните за профила." });
-          }
-          setUserProfile(null);
-          setBookings([]);
+        } catch (error: any) {
+          console.error("Error fetching user data on AccountPage:", error);
+          setFetchError({
+            name: error.name || 'DataFetchError',
+            message: error.message || 'Възникна грешка при зареждане на данните за профила.',
+            code: error.code,
+            customMessage: 'Не можахме да заредим данните за Вашия профил. Моля, проверете връзката си и опитайте отново.',
+            details: error.stack,
+          });
+          toast({
+            title: "Грешка при зареждане",
+            description: "Не можахме да заредим Вашите данни. Моля, опитайте отново.",
+            variant: "destructive",
+          });
         } finally {
           setIsLoading(false);
         }
       } else {
-        setCurrentUser(null);
-        setUserProfile(null);
-        setBookings([]);
-        setIsLoading(false);
-        router.push('/login');
+        router.push('/login?redirect=/account');
       }
     });
 
     return () => unsubscribe();
-  }, [router, handleDailyCheckIn]);
+  }, [router, toast]);
 
   useEffect(() => {
     const fetchUserWrittenReviews = async () => {
-      if (!userProfile || !userProfile.id) return;
-
+      if (!userProfile?.id) {
+        setReviews([]);
+        return;
+      }
       setIsLoadingReviews(true);
       setReviews([]);
       const reviewsCollectionRef = collection(firestore, 'reviews');
@@ -249,7 +256,6 @@ export default function AccountPage() {
       fetchFavoriteSalons();
     }
   }, [userProfile]);
-
 
   const handleToggleFavorite = useCallback(async (salonId: string, isCurrentlyFavorite: boolean) => {
     if (!currentUser || !salonId) {
@@ -312,266 +318,448 @@ export default function AccountPage() {
     }
   }, [currentUser, toast]);
 
+  const roleInfo = useMemo(() => getRoleBadge(userProfile?.role), [userProfile?.role]);
+  const RoleIcon = roleInfo.icon;
+  const streakCount = userProfile?.dailyCheckIns?.length || 0;
+
   if (isLoading && !userProfile) {
     return (
-        <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
-        <Card className="mb-8 p-6 shadow-lg">
-            <div className="flex items-center space-x-6">
-            <Skeleton className="h-24 w-24 rounded-full" />
-            <div className="space-y-2">
-                <Skeleton className="h-8 w-48" />
-                <Skeleton className="h-5 w-64" />
-                <Skeleton className="h-6 w-24 mt-1" />
+      <div className="container mx-auto py-12 px-4 sm:px-6 lg:px-8 max-w-6xl space-y-8">
+        <Card className="rounded-3xl p-8 border border-border/70 bg-card/60 backdrop-blur-xl shadow-xl">
+          <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6">
+            <Skeleton className="h-28 w-28 rounded-full" />
+            <div className="space-y-3 flex-1 text-center sm:text-left">
+              <Skeleton className="h-8 w-48 mx-auto sm:mx-0" />
+              <Skeleton className="h-5 w-64 mx-auto sm:mx-0" />
+              <Skeleton className="h-6 w-32 mx-auto sm:mx-0 mt-2 rounded-full" />
             </div>
-            </div>
+          </div>
         </Card>
         <div className="space-y-4">
-            <Skeleton className="h-10 w-full rounded-md" /> 
-            <Card><CardContent className="p-6"><Skeleton className="h-40 w-full" /></CardContent></Card>
+          <Skeleton className="h-12 w-full rounded-2xl" /> 
+          <Card className="rounded-3xl p-8"><Skeleton className="h-64 w-full" /></Card>
         </div>
-        </div>
+      </div>
     );
   }
   
   if (fetchError && (!userProfile || !currentUser)) {
     return (
-        <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
-            <Card className="text-center border-destructive/50 bg-destructive/10 rounded-lg p-6 max-w-2xl mx-auto shadow-lg">
-                <CardHeader>
-                    <div className="mx-auto bg-destructive/20 p-3 rounded-full w-fit">
-                        <AlertTriangle className="w-10 h-10 text-destructive" />
-                    </div>
-                    <CardTitle className="text-xl font-semibold text-destructive mt-3">Грешка при достъп до данни</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm text-destructive-foreground">
-                    <p>{fetchError.customMessage || fetchError.message}</p>
-                </CardContent>
-            </Card>
-        </div>
+      <div className="container mx-auto py-16 px-4 sm:px-6 lg:px-8 max-w-2xl">
+        <Card className="text-center border-destructive/40 bg-destructive/10 rounded-3xl p-8 shadow-2xl backdrop-blur-xl">
+          <CardHeader className="p-0">
+            <div className="mx-auto bg-destructive/20 p-4 rounded-2xl w-fit mb-4">
+              <AlertTriangle className="w-10 h-10 text-destructive" />
+            </div>
+            <CardTitle className="text-2xl font-extrabold text-destructive">Грешка при достъп до данни</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 pt-4 text-sm text-foreground/80">
+            <p>{fetchError.customMessage || fetchError.message}</p>
+            <Button onClick={() => window.location.reload()} variant="outline" className="mt-6 rounded-xl">
+              Опитайте отново
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
-
   return (
-    <div className="container mx-auto py-10 px-4 sm:px-6 lg:px-8">
-      {userProfile && (
-        <div className="relative mb-12 rounded-2xl overflow-hidden shadow-2xl border bg-card">
-          <div className="absolute inset-0 h-32 bg-gradient-to-r from-primary/80 via-primary to-primary/60 opacity-20"></div>
-          <div className="relative p-8 pt-12 flex flex-col sm:flex-row items-center sm:items-end space-y-6 sm:space-y-0 sm:space-x-8">
-            <Avatar className="h-32 w-32 ring-4 ring-background ring-offset-4 ring-offset-primary/10 shadow-xl transition-transform hover:scale-105 duration-300">
-              <AvatarImage src={userProfile.profilePhotoUrl || undefined} alt={userProfile.name || 'User Avatar'} data-ai-hint="person avatar" />
-              <AvatarFallback className="text-4xl bg-primary/10 text-primary font-bold">
-                {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : <UserCircle className="h-16 w-16" />}
-              </AvatarFallback>
-            </Avatar>
-            <div className="text-center sm:text-left flex-1">
-              <h1 className="text-4xl font-extrabold tracking-tight text-foreground bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">{userProfile.name || 'Потребител'}</h1>
-              <p className="text-lg text-muted-foreground mt-1 flex items-center justify-center sm:justify-start gap-2">
-                 <UserCircle2 className="w-5 h-5 opacity-70"/> {userProfile.email}
-              </p>
-              {userProfile.role && (
-                <Badge variant="secondary" className="mt-3 text-sm py-1.5 px-4 bg-primary/10 text-primary hover:bg-primary/20 transition-colors border-0">
-                  <Star className="w-4 h-4 mr-1.5 inline-block"/>{getRoleDisplayName(userProfile.role)}
-                </Badge>
-              )}
+    <div className="min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 relative">
+      {/* Ambient background glow orbs */}
+      <div className="absolute top-10 left-1/4 w-96 h-96 bg-primary/15 rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="absolute top-40 right-1/4 w-96 h-96 bg-secondary/20 rounded-full blur-3xl pointer-events-none -z-10" />
+
+      <div className="container mx-auto max-w-6xl space-y-8">
+        {/* Profile Hero Header Card */}
+        {userProfile && (
+          <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-border/70 bg-card/85 backdrop-blur-xl">
+            {/* Top decorative gradient mesh bar */}
+            <div className="h-32 bg-gradient-to-r from-primary/30 via-primary/15 to-transparent border-b border-border/30 relative">
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
             </div>
-            <div className="flex flex-col gap-3 w-full sm:w-auto pb-2">
-              {(userProfile.role === 'business' || userProfile.role === 'business+') && (
-                  <Button asChild size="lg" className="w-full sm:w-auto shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all hover:-translate-y-0.5">
-                      <Link href="/business/manage">
-                          <Briefcase className="mr-2 h-5 w-5"/> Управление на Бизнеса
-                      </Link>
+
+            <div className="p-6 md:p-8 pt-0 -mt-16 relative flex flex-col md:flex-row items-center md:items-end justify-between gap-6">
+              <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 text-center sm:text-left">
+                <div className="relative group">
+                  <Avatar className="h-28 w-28 md:h-32 md:w-32 ring-4 ring-background shadow-2xl border-2 border-primary/30 transition-transform duration-300 group-hover:scale-105">
+                    <AvatarImage src={userProfile.profilePhotoUrl || undefined} alt={userProfile.name || 'User Avatar'} data-ai-hint="person avatar" />
+                    <AvatarFallback className="text-4xl bg-primary/15 text-primary font-black">
+                      {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : <UserCircle className="h-16 w-16" />}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="absolute bottom-1 right-1 w-5 h-5 bg-emerald-500 border-2 border-background rounded-full shadow-sm" title="Онлайн" />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                    <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-foreground">
+                      {userProfile.displayName || userProfile.name || 'Потребител'}
+                    </h1>
+                  </div>
+
+                  <p className="text-sm font-medium text-muted-foreground flex items-center justify-center sm:justify-start gap-1.5">
+                    <UserCircle2 className="w-4 h-4 text-primary shrink-0 opacity-80"/> {userProfile.email}
+                  </p>
+
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                    <Badge variant="outline" className={`text-xs py-1 px-3 rounded-full font-bold border flex items-center gap-1.5 ${roleInfo.className}`}>
+                      <RoleIcon className="w-3.5 h-3.5" />
+                      {roleInfo.label}
+                    </Badge>
+                    {userProfile.phoneNumber && (
+                      <Badge variant="secondary" className="text-xs py-1 px-3 rounded-full font-medium bg-muted/60 text-muted-foreground border border-border/50">
+                        {userProfile.phoneNumber}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons for Business / Admin */}
+              <div className="flex flex-wrap items-center justify-center gap-3 w-full md:w-auto pt-2 md:pt-0">
+                {(userProfile.role === 'business' || userProfile.role === 'business+') && (
+                  <Button asChild size="lg" className="rounded-2xl font-bold shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all hover:-translate-y-0.5">
+                    <Link href="/business/manage">
+                      <Briefcase className="mr-2 h-4 w-4"/> Бизнес Панел
+                    </Link>
                   </Button>
-              )}
-               {userProfile.role === 'admin' && (
-                  <Button asChild variant="outline" size="lg" className="w-full sm:w-auto hover:bg-muted transition-colors">
-                      <Link href="/admin">
-                          <Settings2 className="mr-2 h-5 w-5"/> Админ Панел
-                      </Link>
+                )}
+                {userProfile.role === 'business' && (
+                  <Button asChild variant="outline" size="lg" className="rounded-2xl font-bold border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-all">
+                    <Link href="/business/plus">
+                      <Crown className="mr-2 h-4 w-4 text-amber-500"/> Премини на Бизнес+
+                    </Link>
                   </Button>
-              )}
+                )}
+                {userProfile.role === 'admin' && (
+                  <Button asChild variant="outline" size="lg" className="rounded-2xl font-bold hover:bg-muted/70 transition-all">
+                    <Link href="/admin">
+                      <Settings2 className="mr-2 h-4 w-4 text-primary"/> Админ Конзола
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Quick Stat Pill Bar */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-border/40 bg-muted/25 py-4 px-6 md:px-8 gap-4 text-center divide-y sm:divide-y-0 sm:divide-x divide-border/40">
+              <div className="flex flex-col items-center justify-center p-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Резервации</span>
+                <span className="text-xl md:text-2xl font-extrabold text-foreground mt-0.5">{bookings.length}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center p-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Flame className="h-3.5 w-3.5 text-orange-500" /> Серия Check-in
+                </span>
+                <span className="text-xl md:text-2xl font-extrabold text-orange-500 mt-0.5">{streakCount} дни</span>
+              </div>
+              <div className="flex flex-col items-center justify-center p-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Написани отзиви</span>
+                <span className="text-xl md:text-2xl font-extrabold text-foreground mt-0.5">{reviews.length}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center p-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Любими салони</span>
+                <span className="text-xl md:text-2xl font-extrabold text-foreground mt-0.5">{userProfile.preferences?.favoriteSalons?.length || 0}</span>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <Tabs defaultValue="profile" className="w-full">
-        <TabsList className="inline-flex h-auto w-full flex-wrap items-center justify-start rounded-xl bg-muted/50 p-2 text-muted-foreground mb-8 gap-2 border shadow-inner">
-          <TabsTrigger value="profile" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
-            <Edit3 className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Профил
-          </TabsTrigger>
-           <TabsTrigger value="daily-checkin" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
-            <Flame className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Daily Check-in
-          </TabsTrigger>
-          <TabsTrigger value="reviews" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
-            <MessageSquareText className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Отзиви
-          </TabsTrigger>
-          <TabsTrigger value="bookings" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
-            <History className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Резервации
-          </TabsTrigger>
-          <TabsTrigger value="payments" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
-            <CreditCard className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Плащания
-          </TabsTrigger>
-          <TabsTrigger value="favorites" className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-5 py-2.5 text-sm font-semibold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/50">
-            <Heart className="mr-2 h-4 w-4 sm:h-5 sm:w-5" /> Любими
-          </TabsTrigger>
-        </TabsList>
+        {/* Profile Tabs Navigation */}
+        <Tabs defaultValue="profile" className="w-full space-y-8">
+          <TabsList className="inline-flex h-auto w-full flex-wrap items-center justify-start rounded-2xl bg-muted/60 backdrop-blur-md p-1.5 text-muted-foreground gap-1.5 border border-border/70 shadow-sm">
+            <TabsTrigger value="profile" className="rounded-xl px-5 py-3 text-xs sm:text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/40">
+              <Edit3 className="mr-2 h-4 w-4" /> Профил & Данни
+            </TabsTrigger>
+            <TabsTrigger value="daily-checkin" className="rounded-xl px-5 py-3 text-xs sm:text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-orange-500 data-[state=active]:shadow-md hover:bg-background/40">
+              <Flame className="mr-2 h-4 w-4 text-orange-500" /> Daily Check-in
+              {streakCount > 0 && (
+                <span className="ml-2 px-2 py-0.5 text-[10px] font-black rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                  {streakCount}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="bookings" className="rounded-xl px-5 py-3 text-xs sm:text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/40">
+              <History className="mr-2 h-4 w-4" /> Резервации
+              {bookings.length > 0 && (
+                <span className="ml-2 px-2 py-0.5 text-[10px] font-black rounded-full bg-primary/15 text-primary">
+                  {bookings.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="payments" className="rounded-xl px-5 py-3 text-xs sm:text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/40">
+              <CreditCard className="mr-2 h-4 w-4" /> Плащания
+              {payments.length > 0 && (
+                <span className="ml-2 px-2 py-0.5 text-[10px] font-black rounded-full bg-primary/15 text-primary">
+                  {payments.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="reviews" className="rounded-xl px-5 py-3 text-xs sm:text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/40">
+              <MessageSquareText className="mr-2 h-4 w-4" /> Отзиви
+              {reviews.length > 0 && (
+                <span className="ml-2 px-2 py-0.5 text-[10px] font-black rounded-full bg-primary/15 text-primary">
+                  {reviews.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="favorites" className="rounded-xl px-5 py-3 text-xs sm:text-sm font-bold transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/40">
+              <Heart className="mr-2 h-4 w-4" /> Любими
+              {(userProfile?.preferences?.favoriteSalons?.length || 0) > 0 && (
+                <span className="ml-2 px-2 py-0.5 text-[10px] font-black rounded-full bg-primary/15 text-primary">
+                  {userProfile?.preferences?.favoriteSalons?.length}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="profile">
-          {userProfile ? (
-            <UserProfileForm
-              userProfile={userProfile}
-              newsletterSubscriptionStatus={newsletterSubscriptionStatus}
-              onNewsletterSubscriptionChange={handleSubscriptionChange}
-            />
-          ) : (
-            <Card><CardContent className="p-6"><Skeleton className="h-64 w-full" /></CardContent></Card>
-          )}
-        </TabsContent>
+          {/* Profile Form Tab */}
+          <TabsContent value="profile" className="mt-0">
+            {userProfile ? (
+              <UserProfileForm
+                userProfile={userProfile}
+                newsletterSubscriptionStatus={newsletterSubscriptionStatus}
+                onNewsletterSubscriptionChange={handleSubscriptionChange}
+              />
+            ) : (
+              <Card className="rounded-3xl p-8"><Skeleton className="h-64 w-full" /></Card>
+            )}
+          </TabsContent>
 
-        <TabsContent value="daily-checkin" id="daily-checkin">
-          {userProfile?.dailyCheckIns ? (
-            <DailyCheckInCalendar 
-                checkIns={userProfile.dailyCheckIns}
+          {/* Daily Check-in Tab */}
+          <TabsContent value="daily-checkin" id="daily-checkin" className="mt-0">
+            {userProfile ? (
+              <DailyCheckInCalendar 
+                checkIns={userProfile.dailyCheckIns || []}
                 userRole={userProfile.role}
-            />
-          ) : (
-             <Card><CardContent className="p-6"><Skeleton className="h-64 w-full" /></CardContent></Card>
-          )}
-        </TabsContent>
+                glowPoints={userProfile.glowPoints}
+                maxStreak={userProfile.maxStreak}
+                onCheckIn={handleExplicitCheckIn}
+                isCheckingIn={isCheckingIn}
+              />
+            ) : (
+              <Card className="rounded-3xl p-8"><Skeleton className="h-64 w-full" /></Card>
+            )}
+          </TabsContent>
 
-        <TabsContent value="bookings">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">История на Резервациите</CardTitle>
-              <CardDescription>Преглед на всички Ваши минали и предстоящи резервации.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoading && bookings.length === 0 ? (
-                <div className="space-y-4">
-                  {[...Array(3)].map((_, i) => (
-                    <Card key={i} className="shadow-sm animate-pulse p-4">
-                      <Skeleton className="h-6 w-3/4 mb-2" /> <Skeleton className="h-4 w-1/2" />
-                      <Skeleton className="h-4 w-5/6 mt-2" /> <Skeleton className="h-4 w-2/3 mt-1" />
-                    </Card>
-                  ))}
-                </div>
-              ) : bookings.length > 0 ? (
-                <div className="space-y-6">
-                  {bookings.map(booking => (
-                    <BookingHistoryItem key={booking.id} booking={booking} />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-center text-muted-foreground py-10">Все още нямате история на резервациите.</p>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="payments">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">История на Плащанията</CardTitle>
-              <CardDescription>Преглед на всички Ваши извършени плащания.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoading && payments.length === 0 ? (
-                <div className="space-y-4">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-              ) : payments.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Дата</TableHead>
-                      <TableHead>Описание</TableHead>
-                      <TableHead>Сума</TableHead>
-                      <TableHead>Метод</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {payments.map((payment) => (
-                      <TableRow key={payment.id}>
-                        <TableCell>{format(new Date(payment.createdAt), 'dd.MM.yyyy HH:mm', { locale: bg })}</TableCell>
-                        <TableCell>{payment.promotionDetails}</TableCell>
-                        <TableCell>{formatPrice(payment.amount)}</TableCell>
-                        <TableCell className="capitalize">{payment.paymentMethod}</TableCell>
-                      </TableRow>
+          {/* Bookings Tab */}
+          <TabsContent value="bookings" className="mt-0">
+            <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+              <CardHeader className="p-6 md:p-8 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent border-b border-border/40">
+                <CardTitle className="text-xl md:text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                  <CalendarCheck className="h-6 w-6 text-primary" />
+                  История на Резервациите
+                </CardTitle>
+                <CardDescription className="text-sm text-muted-foreground">
+                  Преглед и статус на всички Ваши минали и предстоящи резервации в салони.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                {isLoading && bookings.length === 0 ? (
+                  <div className="space-y-4">
+                    {[...Array(3)].map((_, i) => (
+                      <Card key={i} className="rounded-2xl p-6 shadow-sm animate-pulse border border-border/60">
+                        <Skeleton className="h-6 w-3/4 mb-3" />
+                        <Skeleton className="h-4 w-1/2 mb-2" />
+                        <Skeleton className="h-4 w-5/6" />
+                      </Card>
                     ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <p className="text-center text-muted-foreground py-10">Все още нямате извършени плащания.</p>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="reviews">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Вашите Отзиви</CardTitle>
-              <CardDescription>Отзиви, които сте оставили за салони.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoadingReviews ? (
-                 <div className="space-y-4">
-                  {[...Array(2)].map((_, i) => (
-                    <Card key={i} className="shadow-sm animate-pulse p-4">
-                      <Skeleton className="h-5 w-1/3 mb-2" /> <Skeleton className="h-4 w-1/4" />
-                      <Skeleton className="h-4 w-full mt-2" /> <Skeleton className="h-4 w-2/3 mt-1" />
-                    </Card>
-                  ))}
-                </div>
-              ) : reviews.length > 0 ? (
-                <div className="space-y-6">
-                  {reviews.map(review => (
-                    <ReviewCard key={review.id} review={review} />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-center text-muted-foreground py-10">Все още не сте оставили отзиви.</p>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="favorites">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Любими Салони</CardTitle>
-              <CardDescription>Вашият списък със запазени любими салони.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoadingFavorites ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  {[...Array(2)].map((_, i) => (
-                    <div key={i} className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden animate-pulse p-4">
-                      <Skeleton className="h-40 w-full mb-3" /> <Skeleton className="h-6 w-3/4 mb-2" />
-                      <Skeleton className="h-4 w-full mb-1" /> <Skeleton className="h-4 w-5/6" />
+                  </div>
+                ) : bookings.length > 0 ? (
+                  <div className="space-y-4">
+                    {bookings.map(booking => (
+                      <BookingHistoryItem key={booking.id} booking={booking} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-16 px-4 space-y-4">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground">
+                      <History className="h-8 w-8" />
                     </div>
-                  ))}
-                </div>
-              ) : favoriteSalonDetails.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {favoriteSalonDetails.map(salon => (
-                    <SalonCard
-                      key={salon.id}
-                      salon={salon}
-                      isFavoriteMode={true}
-                      onToggleFavorite={handleToggleFavorite}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-center text-muted-foreground py-10">Все още нямате любими салони.</p>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                    <div className="space-y-1 max-w-sm mx-auto">
+                      <p className="font-bold text-foreground">Все още нямате резервации</p>
+                      <p className="text-xs text-muted-foreground">Разгледайте топ салоните в Glaura и запазете своя първи час бързо и лесно.</p>
+                    </div>
+                    <Button asChild className="rounded-xl font-bold shadow-md">
+                      <Link href="/salons">
+                        Разгледай салони <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          {/* Payments Tab */}
+          <TabsContent value="payments" className="mt-0">
+            <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+              <CardHeader className="p-6 md:p-8 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent border-b border-border/40">
+                <CardTitle className="text-xl md:text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                  <CreditCard className="h-6 w-6 text-primary" />
+                  История на Плащанията
+                </CardTitle>
+                <CardDescription className="text-sm text-muted-foreground">
+                  Преглед на всички Ваши трансакции, абонаменти и пакети за промоции.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                {isLoading && payments.length === 0 ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-12 w-full rounded-xl" />
+                    <Skeleton className="h-12 w-full rounded-xl" />
+                  </div>
+                ) : payments.length > 0 ? (
+                  <div className="rounded-2xl border border-border/60 overflow-hidden shadow-inner">
+                    <Table>
+                      <TableHeader className="bg-muted/50">
+                        <TableRow>
+                          <TableHead className="font-bold text-xs uppercase tracking-wider">Дата</TableHead>
+                          <TableHead className="font-bold text-xs uppercase tracking-wider">Описание / Пакет</TableHead>
+                          <TableHead className="font-bold text-xs uppercase tracking-wider">Сума</TableHead>
+                          <TableHead className="font-bold text-xs uppercase tracking-wider">Метод</TableHead>
+                          <TableHead className="font-bold text-xs uppercase tracking-wider">Статус</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {payments.map((payment) => (
+                          <TableRow key={payment.id} className="hover:bg-muted/30">
+                            <TableCell className="font-medium text-xs">
+                              {format(new Date(payment.createdAt), 'dd.MM.yyyy HH:mm', { locale: bg })}
+                            </TableCell>
+                            <TableCell className="font-semibold text-sm">
+                              {payment.promotionDetails || 'Плащане'}
+                            </TableCell>
+                            <TableCell className="font-extrabold text-sm text-primary">
+                              {formatPrice(payment.amount)}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="rounded-lg text-[11px] font-bold uppercase bg-muted/40">
+                                {payment.paymentMethod}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge className="rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                <CheckCircle2 className="h-3 w-3 mr-1" />
+                                {payment.status || 'Завършено'}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ) : (
+                  <div className="text-center py-16 px-4 space-y-3">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground">
+                      <CreditCard className="h-8 w-8" />
+                    </div>
+                    <p className="font-bold text-foreground">Няма намерени плащания</p>
+                    <p className="text-xs text-muted-foreground">Тук ще се показват фактурите за закупени абонаменти и промоционални пакети.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Reviews Tab */}
+          <TabsContent value="reviews" className="mt-0">
+            <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+              <CardHeader className="p-6 md:p-8 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent border-b border-border/40">
+                <CardTitle className="text-xl md:text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                  <MessageSquareText className="h-6 w-6 text-primary" />
+                  Вашите Отзиви
+                </CardTitle>
+                <CardDescription className="text-sm text-muted-foreground">
+                  Отзиви и оценки, които сте оставили за посетени салони и услуги.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                {isLoadingReviews ? (
+                  <div className="space-y-4">
+                    {[...Array(2)].map((_, i) => (
+                      <Card key={i} className="rounded-2xl p-6 shadow-sm animate-pulse border border-border/60">
+                        <Skeleton className="h-5 w-1/3 mb-3" />
+                        <Skeleton className="h-4 w-1/4 mb-3" />
+                        <Skeleton className="h-4 w-full" />
+                      </Card>
+                    ))}
+                  </div>
+                ) : reviews.length > 0 ? (
+                  <div className="space-y-4">
+                    {reviews.map(review => (
+                      <ReviewCard key={review.id} review={review} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-16 px-4 space-y-3">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground">
+                      <MessageSquareText className="h-8 w-8" />
+                    </div>
+                    <p className="font-bold text-foreground">Все още не сте оставили отзиви</p>
+                    <p className="text-xs text-muted-foreground">След завършване на резервация можете да споделите Вашите впечатления.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Favorites Tab */}
+          <TabsContent value="favorites" className="mt-0">
+            <Card className="rounded-3xl border border-border/70 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden">
+              <CardHeader className="p-6 md:p-8 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent border-b border-border/40">
+                <CardTitle className="text-xl md:text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                  <Heart className="h-6 w-6 text-primary" />
+                  Любими Салони
+                </CardTitle>
+                <CardDescription className="text-sm text-muted-foreground">
+                  Вашият персонализиран списък със запазени любими студиа и салони.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                {isLoadingFavorites ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    {[...Array(2)].map((_, i) => (
+                      <div key={i} className="rounded-3xl border border-border/60 bg-card shadow-sm p-5 space-y-4 animate-pulse">
+                        <Skeleton className="h-44 w-full rounded-2xl" />
+                        <Skeleton className="h-6 w-3/4" />
+                        <Skeleton className="h-4 w-full" />
+                      </div>
+                    ))}
+                  </div>
+                ) : favoriteSalonDetails.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {favoriteSalonDetails.map(salon => (
+                      <SalonCard
+                        key={salon.id}
+                        salon={salon}
+                        isFavoriteMode={true}
+                        onToggleFavorite={handleToggleFavorite}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-16 px-4 space-y-4">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground">
+                      <Heart className="h-8 w-8 text-primary" />
+                    </div>
+                    <div className="space-y-1 max-w-sm mx-auto">
+                      <p className="font-bold text-foreground">Нямате запазени любими салони</p>
+                      <p className="text-xs text-muted-foreground">Натиснете иконата със сърце на всеки салон, за да го добавите тук за бърз достъп.</p>
+                    </div>
+                    <Button asChild className="rounded-xl font-bold shadow-md">
+                      <Link href="/salons">
+                        Открий салони <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
     </div>
   );
 }
