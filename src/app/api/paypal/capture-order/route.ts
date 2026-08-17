@@ -392,7 +392,7 @@ export async function POST(req: NextRequest) {
             createdAt: AdminTimestamp.fromDate(new Date()),
             read: false,
           };
-          await Promise.all(adminUids.map(uid => adminDb!.collection('notifications').add({ ...notification, userId: uid })));
+          await Promise.all(adminUids.map((uid: string) => adminDb!.collection('notifications').add({ ...notification, userId: uid })));
         }
       }
     } catch (notifErr) {

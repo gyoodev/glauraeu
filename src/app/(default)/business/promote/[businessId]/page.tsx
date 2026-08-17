@@ -413,8 +413,10 @@ export default function PromoteBusinessPage() {
                                   const captureData = await res.json();
                                   if (!captureData.success) {
                                     console.warn("Server capture returned non-success, attempting direct client activation:", captureData.message);
-                                    const salonRef = doc(firestore, 'salons', businessId);
-                                    await updateDoc(salonRef, { promotion: newPromotion });
+                                    if (businessId) {
+                                      const salonRef = doc(firestore, 'salons', businessId);
+                                      await updateDoc(salonRef, { promotion: newPromotion });
+                                    }
                                   }
 
                                   setSuccessPaymentId(data.orderID);
@@ -427,16 +429,18 @@ export default function PromoteBusinessPage() {
                                 } catch (err: any) {
                                   console.error("Capture Error, trying client fallback:", err);
                                   try {
-                                    const salonRef = doc(firestore, 'salons', businessId);
-                                    await updateDoc(salonRef, { promotion: newPromotion });
-                                    setSuccessPaymentId(data.orderID);
-                                    setSuccessPackageName(pkg.name);
-                                    setSuccessAmount(pkg.price);
-                                    setShowSuccessDialog(true);
-                                    if (currentUser) {
-                                      fetchSalonData(currentUser.uid);
+                                    if (businessId) {
+                                      const salonRef = doc(firestore, 'salons', businessId);
+                                      await updateDoc(salonRef, { promotion: newPromotion });
+                                      setSuccessPaymentId(data.orderID);
+                                      setSuccessPackageName(pkg.name);
+                                      setSuccessAmount(pkg.price);
+                                      setShowSuccessDialog(true);
+                                      if (currentUser) {
+                                        fetchSalonData(currentUser.uid);
+                                      }
+                                      return;
                                     }
-                                    return;
                                   } catch (fallbackErr) {
                                     console.error("Client fallback error:", fallbackErr);
                                   }
