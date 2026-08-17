@@ -273,6 +273,7 @@ export function SalonDirectory({
                   <h3 className="text-xl font-semibold text-foreground">Добре дошли в Glaura!</h3>
                   <p className="text-muted-foreground mt-2 max-w-md mx-auto text-sm">
                       Използвайте търсачката или филтрите, за да намерите перфектния салон за Вас.
+                  </p>
               </div>
               )}
           </div>
