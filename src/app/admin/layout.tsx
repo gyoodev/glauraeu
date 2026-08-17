@@ -21,6 +21,7 @@ import {
   PanelLeft, 
   Sparkles as AppIcon,
   MessageSquareText,
+  Crown,
   Gift,
   Megaphone,
 } from 'lucide-react';
@@ -42,6 +43,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: '/admin', label: 'Табло', icon: Home },
+  { href: '/admin/subscriptions', label: 'Абонаменти', icon: Crown },
   { href: '/admin/users', label: 'Потребители', icon: Users },
   { href: '/admin/business', label: 'Бизнеси', icon: Briefcase },
   { href: '/admin/bookings', label: 'Резервации', icon: CalendarCheck },

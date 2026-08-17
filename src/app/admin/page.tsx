@@ -34,7 +34,8 @@ import {
   TrendingDown,
   ListFilter, 
   Search, 
-  LineChart as LineChartLucide
+  LineChart as LineChartLucide,
+  Crown
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getFirestore, collection, query, orderBy, limit, getDocs, Timestamp, where } from 'firebase/firestore';
@@ -62,6 +63,7 @@ interface PromotionPayment {
 const initialStats = [
   { title: 'Общо Потребители', value: '0', icon: Users, color: 'text-blue-500', bgColor: 'bg-stat-blue-light dark:bg-stat-blue-light/30', trendInfo: '', dataKey: 'totalUsers', href: '/admin/users' },
   { title: 'Общо Салони', value: '0', icon: Briefcase, color: 'text-green-500', bgColor: 'bg-stat-green-light dark:bg-stat-green-light/30', trendInfo: '', dataKey: 'totalSalons', href: '/admin/business' },
+  { title: 'Абонаменти (Бизнес+)', value: '0', icon: Crown, color: 'text-amber-500', bgColor: 'bg-amber-500/10 dark:bg-amber-500/30', trendInfo: '', dataKey: 'activeSubscriptions', href: '/admin/subscriptions' },
   { title: 'Активни Резервации', value: '0', icon: CalendarCheck, color: 'text-purple-500', bgColor: 'bg-purple-500/10 dark:bg-purple-500/30', trendInfo: '', dataKey: 'activeBookings', href: '/admin/bookings' }, 
   { title: 'Приходи (Промоции)', value: '0.00 €', icon: DollarSign, color: 'text-orange-500', bgColor: 'bg-stat-orange-light dark:bg-stat-orange-light/30', trendInfo: '', dataKey: 'totalRevenue', href: '/admin/payments' },
 ];
@@ -210,9 +212,12 @@ export default function AdminIndexPage() {
         const activeBookingsSnapshot = await getDocs(activeBookingsQuery);
         const activeBookingsCount = activeBookingsSnapshot.size;
 
+        const activeSubscriptionsCount = usersList.filter(u => u.role === 'business+' || u.businessplus).length;
+
         setStats(prevStats => prevStats.map(stat => {
           if (stat.dataKey === 'totalUsers') return { ...stat, value: usersSnapshot.size.toString() };
           if (stat.dataKey === 'totalSalons') return { ...stat, value: salonsSnapshot.size.toString() };
+          if (stat.dataKey === 'activeSubscriptions') return { ...stat, value: activeSubscriptionsCount.toString() };
           if (stat.dataKey === 'activeBookings') return { ...stat, value: activeBookingsCount.toString() };
           if (stat.dataKey === 'totalRevenue') return { ...stat, value: `${totalRevenue.toFixed(2)} €` };
           return stat;
