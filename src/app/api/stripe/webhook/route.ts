@@ -118,9 +118,16 @@ export async function POST(req: NextRequest) {
                 const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
                 const expiryDate = new Date(subscription.current_period_end * 1000);
 
+                const userSnap = await userRef.get();
+                const currentRole = userSnap.data()?.role;
+                const previousRole = (currentRole && currentRole !== 'business+') ? currentRole : (userSnap.data()?.previousRole || 'business');
+
                 await userRef.set({
                     role: 'business+',
+                    previousRole,
                     businessPlusExpiresAt: expiryDate.toISOString(),
+                    businessPlusActivatedAt: new Date().toISOString(),
+                    businessPlusPackageId: packageId,
                     businessplus: true,
                     lastUpdatedAt: new Date().toISOString(),
                 }, { merge: true });
@@ -176,10 +183,14 @@ export async function POST(req: NextRequest) {
                 const userId = subscriptionDoc.data()?.userId;
                 if (userId) {
                     const userRef = adminDb.collection('users').doc(userId);
+                    const userDoc = await userRef.get();
+                    const restoredRole = userDoc.data()?.previousRole || 'business';
+
                     await userRef.update({
-                        role: 'business',
+                        role: restoredRole,
                         businessPlusExpiresAt: null,
-                        businessplus: false
+                        businessplus: false,
+                        lastUpdatedAt: new Date().toISOString(),
                     });
                 }
             }

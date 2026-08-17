@@ -141,9 +141,14 @@ export async function POST(req: NextRequest) {
             const userDoc = await userRef.get();
             const userData = userDoc.data() as UserProfile | undefined;
 
+            const previousRole = (userData?.role && userData.role !== 'business+') ? userData.role : (userData?.previousRole || 'business');
+
             await userRef.set({
                 role: "business+",
+                previousRole,
                 businessPlusExpiresAt: expiryDate.toISOString(),
+                businessPlusActivatedAt: now.toISOString(),
+                businessPlusPackageId: packageId,
                 businessplus: true,
                 lastUpdatedAt: now.toISOString(),
             }, { merge: true });

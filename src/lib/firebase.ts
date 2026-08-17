@@ -188,6 +188,27 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
         }
       }
 
+      // Check if Business+ subscription has expired
+      if (mapped.role === 'business+' && mapped.businessPlusExpiresAt) {
+        const expiryDate = new Date(mapped.businessPlusExpiresAt);
+        if (!isNaN(expiryDate.getTime()) && expiryDate < new Date()) {
+          const restoredRole = mapped.previousRole || 'business';
+          mapped.role = restoredRole;
+          mapped.businessplus = false;
+
+          const currentUser = authInstance?.currentUser;
+          if (currentUser && currentUser.uid === userId) {
+            setDoc(userDocRef, {
+              role: restoredRole,
+              businessplus: false,
+              lastUpdatedAt: new Date().toISOString(),
+            }, { merge: true }).catch((err) => {
+              console.debug('Background subscription expiration sync:', err);
+            });
+          }
+        }
+      }
+
       return mapped;
     } else {
       // Auto-create document if authenticated user doesn't have a document in Firestore

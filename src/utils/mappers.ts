@@ -102,6 +102,7 @@ export function mapUserProfile(raw: any, idOverride?: string): UserProfile {
     businessPlusActivatedAt: raw.businessPlusActivatedAt ? timestampToISOString(raw.businessPlusActivatedAt) : undefined,
     businessPlusPackageId: raw.businessPlusPackageId || undefined,
     businessplus: raw.businessplus ?? (raw.role === 'business+' ? true : false),
+    previousRole: raw.previousRole || undefined,
   };
 }
 

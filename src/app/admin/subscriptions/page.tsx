@@ -31,7 +31,8 @@ import {
   Building2,
   Clock,
   ShieldAlert,
-  Loader2
+  Loader2,
+  Zap,
 } from 'lucide-react';
 import { format, isFuture, addDays, addMonths, addYears } from 'date-fns';
 import { bg } from 'date-fns/locale';
@@ -86,6 +87,37 @@ export default function AdminSubscriptionsPage() {
   const [deactivateTargetType, setDeactivateTargetType] = useState<'user' | 'salon'>('user');
   const [deactivateTargetId, setDeactivateTargetId] = useState('');
   const [deactivateTargetName, setDeactivateTargetName] = useState('');
+
+  const [isRunningWorker, setIsRunningWorker] = useState(false);
+
+  const handleRunCleanupWorker = async () => {
+    setIsRunningWorker(true);
+    try {
+      const res = await fetch('/api/admin/cleanup-promotions', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        toast({
+          title: "Worker синхронизацията завърши",
+          description: `Върнати потребители към стара роля: ${data.stats?.usersCleaned ?? 0}, Деактивирани промоции: ${data.stats?.salonsCleaned ?? 0}`,
+        });
+        await fetchData();
+      } else {
+        toast({
+          title: "Грешка при изпълнение на Worker",
+          description: data.message || "Неуспешна синхронизация.",
+          variant: "destructive",
+        });
+      }
+    } catch (e: any) {
+      toast({
+        title: "Грешка",
+        description: e.message || "Неуспешно свързване със сървъра.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRunningWorker(false);
+    }
+  };
 
   const fetchData = useCallback(async () => {
     if (!firestore || !firestore.type) return;
@@ -267,17 +299,19 @@ export default function AdminSubscriptionsPage() {
         pkgName = 'Бизнес+ Безсрочен (Админ)';
       }
 
+      const targetUser = users.find(u => u.id === selectedUserId);
+      const previousRole = (targetUser?.role && targetUser.role !== 'business+') ? targetUser.role : (targetUser?.previousRole || 'business');
+
       const userRef = doc(firestore, 'users', selectedUserId);
       await setDoc(userRef, {
         role: 'business+',
+        previousRole,
         businessplus: true,
         businessPlusActivatedAt: now.toISOString(),
         businessPlusExpiresAt: expiryDate ? expiryDate.toISOString() : null,
         businessPlusPackageId: userDurationType,
         lastUpdatedAt: now.toISOString(),
       }, { merge: true });
-
-      const targetUser = users.find(u => u.id === selectedUserId);
       await setDoc(doc(firestore, 'promotionsPayments', `admin_grant_${selectedUserId}_${now.getTime()}`), {
         businessId: null,
         businessName: targetUser?.name || targetUser?.displayName || 'Потребител',
@@ -448,14 +482,16 @@ export default function AdminSubscriptionsPage() {
     setIsSubmitting(true);
     try {
       if (deactivateTargetType === 'user') {
+        const targetUser = users.find(u => u.id === deactivateTargetId);
+        const restoredRole = targetUser?.previousRole || 'business';
         const userRef = doc(firestore, 'users', deactivateTargetId);
         await setDoc(userRef, {
-          role: 'business',
+          role: restoredRole,
           businessplus: false,
           businessPlusExpiresAt: null,
           lastUpdatedAt: new Date().toISOString(),
         }, { merge: true });
-        toast({ title: 'Абонаментът е деактивиран', description: `Бизнес+ правата за ${deactivateTargetName} бяха отнети.` });
+        toast({ title: 'Абонаментът е деактивиран', description: `Бизнес+ правата за ${deactivateTargetName} бяха отнети (роля върната на "${restoredRole === 'business' ? 'Бизнес' : 'Потребител'}").` });
       } else {
         const salonRef = doc(firestore, 'salons', deactivateTargetId);
         await setDoc(salonRef, {
@@ -494,7 +530,16 @@ export default function AdminSubscriptionsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button 
+            variant="outline" 
+            onClick={handleRunCleanupWorker} 
+            disabled={isRunningWorker || isLoading} 
+            className="rounded-xl border-dashed border-primary/40 text-primary hover:bg-primary/10 shadow-sm"
+          >
+            <Zap className={`h-4 w-4 mr-2 text-amber-500 ${isRunningWorker ? 'animate-bounce' : ''}`} />
+            {isRunningWorker ? 'Синхронизиране...' : 'Синхронизирай изтекли (Worker)'}
+          </Button>
           <Button variant="outline" onClick={fetchData} disabled={isLoading} className="rounded-xl">
             <RefreshCcw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
             Обнови

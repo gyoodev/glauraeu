@@ -24,4 +24,5 @@ export interface UserProfile {
   businessPlusActivatedAt?: string; // ISO string date
   businessPlusPackageId?: string; // Package ID or identifier
   businessplus?: boolean; // New field for Business+ status
+  previousRole?: 'business' | 'customer' | 'admin'; // Role to restore when Business+ expires
 }

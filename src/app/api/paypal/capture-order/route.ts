@@ -338,8 +338,11 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const previousRole = (userData?.role && userData.role !== 'business+') ? userData.role : (userData?.previousRole || 'business');
+
       const userUpdate = {
         role: 'business+',
+        previousRole,
         businessPlusExpiresAt: expiryDate.toISOString(),
         businessPlusActivatedAt: now.toISOString(),
         businessPlusPackageId: chosenPackage.id,
