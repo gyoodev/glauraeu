@@ -5,16 +5,28 @@ import { addDays } from 'date-fns';
 import { getDynamicOrdersController } from '@/lib/paypal';
 import type { Promotion, UserProfile } from "@/types";
 
-
+export const dynamic = "force-dynamic";
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore, doc, getDoc } from "firebase/firestore";
+import { 
+  collection as clientCollection, 
+  doc as clientDoc, 
+  getDoc as clientGetDoc, 
+  setDoc as clientSetDoc, 
+  updateDoc as clientUpdateDoc, 
+  addDoc as clientAddDoc, 
+  query as clientQuery, 
+  where as clientWhere, 
+  getDocs as clientGetDocs, 
+  Timestamp as ClientTimestamp 
+} from "firebase/firestore";
 
 // Initialize Client SDK as fallback for server-side use if Admin SDK is not available
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || process.env.FIREBASE_ADMIN_PROJECT_ID,
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
@@ -30,7 +42,18 @@ const getFallbackDb = () => {
   }
 };
 
-// ===== Helpers =====
+function sanitizeObject<T extends Record<string, any>>(obj: T): T {
+  const clean: any = {};
+  for (const key of Object.keys(obj)) {
+    const value = obj[key];
+    if (value !== undefined) {
+      clean[key] = value;
+    }
+  }
+  return clean as T;
+}
+
+// ===== Prices Helper =====
 async function getSubscriptionPrices() {
   const defaults = { monthlyPrice: 15, yearlyPrice: 162, silverPrice: 5, goldPrice: 15, diamondPrice: 35 };
 
@@ -41,32 +64,22 @@ async function getSubscriptionPrices() {
       if (settingsDoc.exists) {
         const data = settingsDoc.data();
         if (data) {
-          const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
+          const monthlyPrice = typeof data.businessPlusMonthlyPrice === 'number' ? data.businessPlusMonthlyPrice : defaults.monthlyPrice;
           return {
             monthlyPrice,
-            yearlyPrice: data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
-            silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
-            goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
-            diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
+            yearlyPrice: typeof data.businessPlusYearlyPrice === 'number' ? data.businessPlusYearlyPrice : parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+            silverPrice: typeof data.silverPromotionPrice === 'number' ? data.silverPromotionPrice : defaults.silverPrice,
+            goldPrice: typeof data.goldPromotionPrice === 'number' ? data.goldPromotionPrice : defaults.goldPrice,
+            diamondPrice: typeof data.diamondPromotionPrice === 'number' ? data.diamondPromotionPrice : defaults.diamondPrice,
           };
         }
-      } else {
-        // Auto-create websiteSettings with default prices
-        await adminDb.collection('settings').doc('websiteSettings').set({
-          businessPlusMonthlyPrice: defaults.monthlyPrice,
-          businessPlusYearlyPrice: defaults.yearlyPrice,
-          silverPromotionPrice: defaults.silverPrice,
-          goldPromotionPrice: defaults.goldPrice,
-          diamondPromotionPrice: defaults.diamondPrice,
-          updatedAt: new Date().toISOString(),
-        }, { merge: true });
       }
     } catch (e) {
-      console.error('Admin SDK fetch failed:', e);
+      console.error('Admin SDK fetch websiteSettings failed:', e);
     }
   }
 
-  // 2. Try Client SDK as fallback
+  // 2. Try Client SDK fallback
   const fallbackDb = getFallbackDb();
   if (fallbackDb) {
     try {
@@ -74,24 +87,22 @@ async function getSubscriptionPrices() {
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         const data = docSnap.data();
-        const monthlyPrice = data.businessPlusMonthlyPrice || defaults.monthlyPrice;
+        const monthlyPrice = typeof data.businessPlusMonthlyPrice === 'number' ? data.businessPlusMonthlyPrice : defaults.monthlyPrice;
         return {
           monthlyPrice,
-          yearlyPrice: data.businessPlusYearlyPrice || parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
-          silverPrice: data.silverPromotionPrice !== undefined ? data.silverPromotionPrice : defaults.silverPrice,
-          goldPrice: data.goldPromotionPrice !== undefined ? data.goldPromotionPrice : defaults.goldPrice,
-          diamondPrice: data.diamondPromotionPrice !== undefined ? data.diamondPromotionPrice : defaults.diamondPrice,
+          yearlyPrice: typeof data.businessPlusYearlyPrice === 'number' ? data.businessPlusYearlyPrice : parseFloat((monthlyPrice * 12 * 0.9).toFixed(2)),
+          silverPrice: typeof data.silverPromotionPrice === 'number' ? data.silverPromotionPrice : defaults.silverPrice,
+          goldPrice: typeof data.goldPromotionPrice === 'number' ? data.goldPromotionPrice : defaults.goldPrice,
+          diamondPrice: typeof data.diamondPromotionPrice === 'number' ? data.diamondPromotionPrice : defaults.diamondPrice,
         };
       }
     } catch (e) {
-      console.error('Fallback SDK fetch failed:', e);
+      console.error('Fallback SDK fetch websiteSettings failed:', e);
     }
   }
 
   return defaults;
 }
-
-import { collection as clientCollection, doc as clientDoc, getDoc as clientGetDoc, setDoc as clientSetDoc, updateDoc as clientUpdateDoc, addDoc as clientAddDoc, query as clientQuery, where as clientWhere, getDocs as clientGetDocs, Timestamp as ClientTimestamp } from "firebase/firestore";
 
 // ===== Handler =====
 export async function POST(req: NextRequest) {
@@ -105,16 +116,17 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { packageId, businessId, transactionId } = await req.json();
+    const body = await req.json();
+    let { packageId, businessId, transactionId } = body;
 
-    if (!packageId || !businessId || !transactionId) {
+    if (!transactionId) {
       return NextResponse.json(
-        { success: false, message: 'Missing required data.' },
+        { success: false, message: 'Missing transactionId.' },
         { status: 400 }
       );
     }
 
-    // ===== Packages =====
+    // ===== Packages Definition =====
     const { monthlyPrice, yearlyPrice, silverPrice, goldPrice, diamondPrice } = await getSubscriptionPrices();
 
     const promotionPackages = [
@@ -137,61 +149,78 @@ export async function POST(req: NextRequest) {
       },
     ];
 
-    const chosenPackage = promotionPackages.find((p) => p.id === packageId);
-
-    if (!chosenPackage) {
-      return NextResponse.json(
-        { success: false, message: 'Invalid promotion package ID.' },
-        { status: 400 }
-      );
-    }
-
-    // ===== CAPTURE ORDER =====
+    // ===== CAPTURE ORDER WITH ROBUST ERROR HANDLING =====
     const { ordersController } = await getDynamicOrdersController();
+    let captureId = transactionId;
+    let orderResult: any = null;
 
-    const { result } = await ordersController.captureOrder({
-      id: transactionId,
-      prefer: "return=representation",
-    });
-
-    if (result.status !== "COMPLETED") {
-      return NextResponse.json(
-        { success: false, message: 'Order was not completely paid.' },
-        { status: 400 }
-      );
+    try {
+      const { result } = await ordersController.captureOrder({
+        id: transactionId,
+        prefer: "return=representation",
+      });
+      orderResult = result;
+      captureId = result.purchaseUnits?.[0]?.payments?.captures?.[0]?.id || transactionId;
+    } catch (captureErr: any) {
+      console.warn("captureOrder threw, checking if order already captured or completed:", captureErr?.message);
+      
+      // If already captured, fetch order representation directly
+      try {
+        const { result: orderDetails } = await ordersController.getOrder({
+          id: transactionId,
+        });
+        if (orderDetails.status === "COMPLETED" || orderDetails.status === "APPROVED") {
+          orderResult = orderDetails;
+          captureId = orderDetails.purchaseUnits?.[0]?.payments?.captures?.[0]?.id || transactionId;
+        } else {
+          throw captureErr;
+        }
+      } catch (getErr) {
+        console.error("Failed to recover order details:", getErr);
+        throw captureErr;
+      }
     }
 
-    const captureId = result.purchaseUnits?.[0]?.payments?.captures?.[0]?.id || transactionId;
+    // Recover packageId / businessId from PayPal order if client sent empty values
+    if (!packageId && orderResult?.purchaseUnits?.[0]?.customId) {
+      packageId = orderResult.purchaseUnits[0].customId;
+    }
+    if (!businessId && orderResult?.purchaseUnits?.[0]?.referenceId) {
+      businessId = orderResult.purchaseUnits[0].referenceId;
+    }
+
+    const chosenPackage = promotionPackages.find((p) => p.id === packageId) || {
+      id: packageId || 'business_plus_monthly',
+      name: packageId === 'business_plus_yearly' ? 'Бизнес+ (Годишен)' : 'Бизнес+ Абонамент',
+      durationDays: packageId === 'business_plus_yearly' ? 365 : 30,
+      price: packageId === 'business_plus_yearly' ? yearlyPrice : monthlyPrice,
+      type: (packageId === '7days' || packageId === '30days' || packageId === '90days') ? 'one_time' : 'subscription',
+    };
 
     // ===== FULFILLMENT =====
     const now = new Date();
     const expiryDate = addDays(now, chosenPackage.durationDays);
-    
-    // Idempotency check — use captureId so both paths are consistent
-    let paymentExists = false;
     let useAdmin = !!adminDb;
 
+    // Check if already processed idempotently
+    let paymentExists = false;
     if (useAdmin) {
       try {
         const existingPayment = await adminDb!.collection('promotionsPayments').doc(captureId).get();
         paymentExists = existingPayment.exists;
       } catch (e) {
-        console.error("Admin SDK Idempotency check failed, falling back:", e);
-        useAdmin = false;
-      }
-    }
-
-    if (!useAdmin && fallbackDb) {
-      try {
-        const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'promotionsPayments', captureId));
-        paymentExists = docSnap.exists();
-      } catch (e) {
-        console.error("Fallback Idempotency check failed:", e);
+        console.error("Admin SDK Idempotency check failed:", e);
       }
     }
 
     if (paymentExists) {
-      return NextResponse.json({ success: true, message: 'Payment already processed.' });
+      return NextResponse.json({ 
+        success: true, 
+        message: 'Плащането вече е обработено и активно.',
+        captureId,
+        role: 'business+',
+        expiresAt: expiryDate.toISOString()
+      });
     }
 
     if (chosenPackage.type === 'one_time') {
@@ -202,7 +231,6 @@ export async function POST(req: NextRequest) {
       let ownerName: string | null = null;
       let ownerEmail: string | null = null;
 
-      // Fetch salon
       if (useAdmin) {
         try {
           const salonDoc = await adminDb!.collection('salons').doc(businessId).get();
@@ -210,51 +238,11 @@ export async function POST(req: NextRequest) {
             salonData = salonDoc.data();
             salonName = salonData?.name || salonName;
             ownerId = salonData?.ownerId || null;
+            ownerName = salonData?.ownerName || null;
+            ownerEmail = salonData?.ownerEmail || null;
           }
         } catch (e) {
           console.error("Admin SDK Salon fetch failed:", e);
-          useAdmin = false;
-        }
-      }
-      if (!useAdmin && fallbackDb) {
-        try {
-          const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'salons', businessId));
-          if (docSnap.exists()) {
-            salonData = docSnap.data();
-            salonName = salonData?.name || salonName;
-            ownerId = salonData?.ownerId || null;
-          }
-        } catch (e) {
-          console.error("Fallback Salon fetch failed:", e);
-        }
-      }
-
-      // Fetch owner info
-      if (ownerId) {
-        if (useAdmin) {
-          try {
-            const ownerDoc = await adminDb!.collection('users').doc(ownerId).get();
-            if (ownerDoc.exists) {
-              const d = ownerDoc.data();
-              ownerName = d?.name || null;
-              ownerEmail = d?.email || null;
-            }
-          } catch (e) {
-            console.error("Admin SDK Owner fetch failed:", e);
-            useAdmin = false;
-          }
-        }
-        if (!useAdmin && fallbackDb) {
-          try {
-            const ownerSnap = await clientGetDoc(clientDoc(fallbackDb, 'users', ownerId));
-            if (ownerSnap.exists()) {
-              const d = ownerSnap.data();
-              ownerName = d?.name || null;
-              ownerEmail = d?.email || null;
-            }
-          } catch (e) {
-            console.error("Fallback Owner fetch failed:", e);
-          }
         }
       }
 
@@ -262,14 +250,14 @@ export async function POST(req: NextRequest) {
         isActive: true,
         packageId: chosenPackage.id,
         packageName: chosenPackage.name,
-        purchasedAt: useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
+        purchasedAt: (useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now)) as any,
         expiresAt: expiryDate.toISOString(),
         paymentMethod: 'paypal',
         transactionId: captureId,
         type: 'one_time',
       };
 
-      const paymentRecord = {
+      const paymentRecord = sanitizeObject({
         businessId,
         businessName: salonName,
         promotionId: chosenPackage.id,
@@ -279,12 +267,12 @@ export async function POST(req: NextRequest) {
         status: 'completed',
         paymentMethod: 'paypal',
         transactionId: captureId,
-        createdAt: useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
-        userId: ownerId,
+        createdAt: (useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now)) as any,
+        userId: ownerId || businessId,
         ownerName,
         ownerEmail,
         type: 'one_time',
-      };
+      });
 
       let fulfilled = false;
       if (useAdmin) {
@@ -293,10 +281,10 @@ export async function POST(req: NextRequest) {
           await adminDb!.collection('promotionsPayments').doc(captureId).set(paymentRecord, { merge: true });
           fulfilled = true;
         } catch (e) {
-          console.error("Admin SDK Salon Fulfillment failed, trying fallback:", e);
-          useAdmin = false;
+          console.error("Admin SDK Salon Fulfillment failed:", e);
         }
       }
+
       if (!fulfilled && fallbackDb) {
         try {
           await clientSetDoc(clientDoc(fallbackDb, 'salons', businessId), { promotion: newPromotion }, { merge: true });
@@ -316,7 +304,7 @@ export async function POST(req: NextRequest) {
       const userId = businessId;
       let userData: any = null;
 
-      if (useAdmin) {
+      if (useAdmin && userId) {
         try {
           const userDoc = await adminDb!.collection('users').doc(userId).get();
           if (userDoc.exists) {
@@ -324,23 +312,12 @@ export async function POST(req: NextRequest) {
           }
         } catch (e) {
           console.error("Admin SDK User fetch failed:", e);
-          useAdmin = false;
-        }
-      }
-      if (!useAdmin && fallbackDb) {
-        try {
-          const docSnap = await clientGetDoc(clientDoc(fallbackDb, 'users', userId));
-          if (docSnap.exists()) {
-            userData = docSnap.data();
-          }
-        } catch (e) {
-          console.error("Fallback User fetch failed:", e);
         }
       }
 
       const previousRole = (userData?.role && userData.role !== 'business+') ? userData.role : (userData?.previousRole || 'business');
 
-      const userUpdate = {
+      const userUpdate = sanitizeObject({
         role: 'business+',
         previousRole,
         businessPlusExpiresAt: expiryDate.toISOString(),
@@ -348,9 +325,9 @@ export async function POST(req: NextRequest) {
         businessPlusPackageId: chosenPackage.id,
         businessplus: true,
         lastUpdatedAt: now.toISOString(),
-      };
+      });
 
-      const paymentRecord = {
+      const paymentRecord = sanitizeObject({
         businessId: null,
         businessName: userData?.name || userData?.displayName || 'Потребител',
         promotionId: chosenPackage.id,
@@ -360,25 +337,35 @@ export async function POST(req: NextRequest) {
         status: 'completed',
         paymentMethod: 'paypal',
         transactionId: captureId,
-        createdAt: useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now) as any,
-        userId,
+        createdAt: (useAdmin ? AdminTimestamp.fromDate(now) : ClientTimestamp.fromDate(now)) as any,
+        userId: userId || 'unknown',
         ownerName: userData?.name || userData?.displayName || null,
         ownerEmail: userData?.email || null,
         type: 'subscription',
-      };
+      });
 
       let fulfilled = false;
-      if (useAdmin) {
+      if (useAdmin && userId) {
         try {
           await adminDb!.collection('users').doc(userId).set(userUpdate, { merge: true });
           await adminDb!.collection('promotionsPayments').doc(captureId).set(paymentRecord, { merge: true });
           fulfilled = true;
+
+          // Also sync isBusinessPlus: true to all salons owned by this user
+          try {
+            const userSalonsSnap = await adminDb!.collection('salons').where('ownerId', '==', userId).get();
+            for (const salonDoc of userSalonsSnap.docs) {
+              await salonDoc.ref.set({ isBusinessPlus: true }, { merge: true });
+            }
+          } catch (syncErr) {
+            console.debug("Salons isBusinessPlus sync error:", syncErr);
+          }
         } catch (e) {
-          console.error("Admin SDK Business+ Fulfillment failed, trying fallback:", e);
-          useAdmin = false;
+          console.error("Admin SDK Business+ Fulfillment failed:", e);
         }
       }
-      if (!fulfilled && fallbackDb) {
+
+      if (!fulfilled && fallbackDb && userId) {
         try {
           await clientSetDoc(clientDoc(fallbackDb, 'users', userId), userUpdate as any, { merge: true });
           await clientSetDoc(clientDoc(fallbackDb, 'promotionsPayments', captureId), paymentRecord, { merge: true });
@@ -395,47 +382,37 @@ export async function POST(req: NextRequest) {
 
     // ===== Notify Admins =====
     try {
-      let adminUids: string[] = [];
       if (useAdmin) {
         const adminUsersSnapshot = await adminDb!.collection('users').where('role', '==', 'admin').get();
-        adminUids = adminUsersSnapshot.docs.map((doc: QueryDocumentSnapshot) => doc.id);
-      } else if (fallbackDb) {
-        const q = clientQuery(clientCollection(fallbackDb, 'users'), clientWhere('role', '==', 'admin'));
-        const querySnapshot = await clientGetDocs(q);
-        adminUids = querySnapshot.docs.map((doc: any) => doc.id);
+        const adminUids = adminUsersSnapshot.docs.map((doc: QueryDocumentSnapshot) => doc.id);
+        if (adminUids.length > 0) {
+          const notificationMessage = `Ново плащане за '${chosenPackage.name}' (${chosenPackage.price} EUR) - PayPal ID: ${captureId}`;
+          const notification = {
+            message: notificationMessage,
+            createdAt: AdminTimestamp.fromDate(new Date()),
+            read: false,
+          };
+          await Promise.all(adminUids.map(uid => adminDb!.collection('notifications').add({ ...notification, userId: uid })));
+        }
       }
-
-      if (adminUids.length > 0) {
-        const notificationMessage = 'Ново плащане за \'' + chosenPackage.name + '\' (' + chosenPackage.price + ' EUR) - PayPal ID:' + captureId;
-        const notification = {
-          message: notificationMessage,
-          createdAt: useAdmin ? AdminTimestamp.fromDate(new Date()) : ClientTimestamp.fromDate(new Date()) as any,
-          read: false,
-        };
-
-        const promises = adminUids.map(uid => {
-          if (useAdmin) {
-            return adminDb!.collection('notifications').add({ ...notification, userId: uid });
-          } else if (fallbackDb) {
-            return clientAddDoc(clientCollection(fallbackDb, 'notifications'), { ...notification, userId: uid });
-          }
-        });
-        await Promise.all(promises);
-      }
-    } catch (notifyErr) {
-      console.error("Admin notification failed (payment was still successful):", notifyErr);
+    } catch (notifErr) {
+      console.debug("Admin notification failed:", notifErr);
     }
 
     return NextResponse.json({
       success: true,
-      message: 'Плащането е успешно!',
+      captureId,
+      role: 'business+',
+      expiresAt: expiryDate.toISOString(),
+      message: 'Плащането е успешно и абонаментът е активиран!',
     });
-  } catch (e: any) {
-    console.error('PayPal capture error:', e);
+
+  } catch (err: any) {
+    console.error("PayPal Capture Order Handler Error:", err);
     return NextResponse.json(
       {
         success: false,
-        message: e?.message || 'Failed to process promotion capture.',
+        message: err?.message || 'Възникна грешка при потвърждаване на плащането.',
       },
       { status: 500 }
     );

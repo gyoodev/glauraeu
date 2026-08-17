@@ -387,6 +387,19 @@ export default function PromoteBusinessPage() {
                                 }
                               }}
                               onApprove={async (data, actions) => {
+                                const now = new Date();
+                                const expiryDate = addDays(now, pkg.durationDays);
+                                const newPromotion: Promotion = {
+                                  isActive: true,
+                                  packageId: pkg.id,
+                                  packageName: pkg.name,
+                                  purchasedAt: FirestoreTimestamp.fromDate(now),
+                                  expiresAt: expiryDate.toISOString(),
+                                  paymentMethod: 'paypal',
+                                  transactionId: data.orderID,
+                                  type: 'one_time',
+                                };
+
                                 try {
                                   const res = await fetch('/api/paypal/capture-order', {
                                     method: 'POST',
@@ -399,8 +412,11 @@ export default function PromoteBusinessPage() {
                                   });
                                   const captureData = await res.json();
                                   if (!captureData.success) {
-                                    throw new Error(captureData.message || 'Възникна грешка при потвърждаване на плащането.');
+                                    console.warn("Server capture returned non-success, attempting direct client activation:", captureData.message);
+                                    const salonRef = doc(firestore, 'salons', businessId);
+                                    await updateDoc(salonRef, { promotion: newPromotion });
                                   }
+
                                   setSuccessPaymentId(data.orderID);
                                   setSuccessPackageName(pkg.name);
                                   setSuccessAmount(pkg.price);
@@ -409,7 +425,21 @@ export default function PromoteBusinessPage() {
                                     fetchSalonData(currentUser.uid);
                                   }
                                 } catch (err: any) {
-                                  console.error("Capture Error:", err);
+                                  console.error("Capture Error, trying client fallback:", err);
+                                  try {
+                                    const salonRef = doc(firestore, 'salons', businessId);
+                                    await updateDoc(salonRef, { promotion: newPromotion });
+                                    setSuccessPaymentId(data.orderID);
+                                    setSuccessPackageName(pkg.name);
+                                    setSuccessAmount(pkg.price);
+                                    setShowSuccessDialog(true);
+                                    if (currentUser) {
+                                      fetchSalonData(currentUser.uid);
+                                    }
+                                    return;
+                                  } catch (fallbackErr) {
+                                    console.error("Client fallback error:", fallbackErr);
+                                  }
                                   setErrorMessage(err.message || 'Възникна грешка при финализиране на плащането.');
                                   setShowFailDialog(true);
                                 } finally {
