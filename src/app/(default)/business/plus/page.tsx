@@ -5,7 +5,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, BarChart2, Star, Zap, ShoppingBag, Loader2, Settings, CalendarClock, AlertTriangle, Info, Ticket, Users, BookOpen, BellRing, ShieldCheck, CreditCard, ArrowUpCircle, Megaphone, ImagePlus } from 'lucide-react';
+import { CheckCircle, BarChart2, Star, Zap, ShoppingBag, Loader2, Settings, CalendarClock, AlertTriangle, Info, Ticket, Users, BookOpen, BellRing, ShieldCheck, CreditCard, ArrowUpCircle, Megaphone, ImagePlus, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -200,93 +200,112 @@ function BusinessPlusContent() {
 
 
   return (
-      <Card className="shadow-2xl rounded-xl overflow-hidden bg-card/80 backdrop-blur-sm border-primary/20 relative">
-        
+    <div className="relative py-6 max-w-3xl mx-auto">
+      {/* Ambient background glow */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/20 rounded-full blur-3xl pointer-events-none -z-10" />
+
+      <Card className="shadow-2xl rounded-3xl overflow-hidden bg-card/85 backdrop-blur-xl border border-primary/30 relative">
         {isPlanActive ? (
-           <Badge variant="default" className="absolute top-4 right-4 text-sm bg-green-500 hover:bg-green-600">АКТИВЕН</Badge>
+          <Badge variant="default" className="absolute top-5 right-5 text-xs font-bold bg-emerald-500 hover:bg-emerald-600 px-3 py-1 rounded-full shadow-md">
+            АКТИВЕН
+          </Badge>
         ) : (
-          <Badge variant="default" className="absolute top-4 right-4 text-sm">НОВО</Badge>
+          <Badge variant="default" className="absolute top-5 right-5 text-xs font-bold px-3 py-1 rounded-full shadow-md">
+            ПРЕПОРЪЧАН
+          </Badge>
         )}
 
-        <CardHeader className="bg-gradient-to-r from-primary/10 to-primary/5 p-8 text-center">
-          <div className="mx-auto bg-primary text-primary-foreground rounded-full p-3 w-fit mb-4 shadow-lg">
-              <Zap className="h-8 w-8" />
+        <CardHeader className="bg-gradient-to-b from-primary/15 via-primary/5 to-transparent p-8 md:p-10 text-center border-b border-border/40">
+          <div className="mx-auto bg-primary text-primary-foreground rounded-2xl p-3.5 w-fit mb-4 shadow-lg shadow-primary/30">
+            <Zap className="h-8 w-8" />
           </div>
-          <CardTitle className="text-4xl font-extrabold text-foreground flex items-center justify-center gap-3">
+          <CardTitle className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">
             {isPlanActive ? 'Вашият План: Glaura Бизнес+' : 'Glaura Бизнес+'}
           </CardTitle>
-          <CardDescription className="text-lg text-muted-foreground mt-2">
-            {isPlanActive ? 'Вие се възползвате от всички премиум предимства.' : 'Супер инструменти за растеж на Вашия салон.'}
+          <CardDescription className="text-base md:text-lg text-muted-foreground mt-2 max-w-md mx-auto">
+            {isPlanActive ? 'Вие се възползвате от всички премиум предимства за Вашия бизнес.' : 'Всички професионални инструменти за растеж и автоматизация на Вашия салон.'}
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="p-8 space-y-8">
+        <CardContent className="p-6 md:p-8 space-y-8">
           <div>
-            <h3 className="text-xl font-semibold text-foreground mb-4">
-                {isPlanActive ? 'Предимства, които ползвате:' : 'Какво получавате с Бизнес+?'}
+            <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              {isPlanActive ? 'Предимства, които ползвате:' : 'Включени премиум възможности:'}
             </h3>
-            <ul className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {features.map((feature, index) => (
-                <li key={index} className="flex items-center gap-3">
-                  {feature.icon}
-                  <span className="text-foreground text-base">{feature.text}</span>
-                </li>
+                <div key={index} className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 hover:bg-muted/70 transition-colors border border-border/30">
+                  <div className="p-1.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                    {feature.icon}
+                  </div>
+                  <span className="text-foreground text-sm font-medium leading-tight">{feature.text}</span>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
           
           {!isPlanActive && (
-               <div className="flex justify-center">
-                  <ToggleGroup 
-                      type="single" 
-                      defaultValue="monthly" 
-                      value={billingInterval}
-                      onValueChange={(value: 'monthly' | 'yearly') => { if (value) setBillingInterval(value); }}
-                      aria-label="Избор на период за плащане"
-                      className="border bg-muted/50 p-1 rounded-lg"
-                  >
-                      <ToggleGroupItem value="monthly" aria-label="Месечно" className="px-6 data-[state=on]:bg-background data-[state=on]:shadow-sm">Месечно</ToggleGroupItem>
-                      <ToggleGroupItem value="yearly" aria-label="Годишно" className="px-6 data-[state=on]:bg-background data-[state=on]:shadow-sm relative">
-                          Годишно
-                          {selectedPlanDetails.discount && <Badge variant="destructive" className="absolute -top-2 -right-3 text-xs px-1.5 py-0.5">{selectedPlanDetails.discount}</Badge>}
-                      </ToggleGroupItem>
-                  </ToggleGroup>
-               </div>
+            <div className="flex justify-center pt-2">
+              <ToggleGroup 
+                type="single" 
+                defaultValue="monthly" 
+                value={billingInterval}
+                onValueChange={(value: 'monthly' | 'yearly') => { if (value) setBillingInterval(value); }}
+                aria-label="Избор на период за плащане"
+                className="border border-border/70 bg-muted/60 p-1.5 rounded-full shadow-inner"
+              >
+                <ToggleGroupItem value="monthly" aria-label="Месечно" className="px-6 py-2 rounded-full font-semibold text-sm data-[state=on]:bg-background data-[state=on]:shadow-md">
+                  Месечно
+                </ToggleGroupItem>
+                <ToggleGroupItem value="yearly" aria-label="Годишно" className="px-6 py-2 rounded-full font-semibold text-sm data-[state=on]:bg-background data-[state=on]:shadow-md relative">
+                  Годишно
+                  {selectedPlanDetails.discount && (
+                    <Badge variant="destructive" className="absolute -top-2.5 -right-3 text-[10px] px-2 py-0.5 rounded-full shadow-sm">
+                      {selectedPlanDetails.discount}
+                    </Badge>
+                  )}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
           )}
           
-          <div className="text-center p-6 bg-primary/5 rounded-lg border border-primary/10">
+          <div className="text-center p-6 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent rounded-2xl border border-primary/20 shadow-sm">
             {isPlanActive && planExpiryDate ? (
               <div className="flex flex-col items-center justify-center gap-2">
-                  <CalendarClock className="h-8 w-8 text-primary mb-2" />
-                  <p className="text-md font-semibold text-foreground">Вашият Бизнес+ план е активен до:</p>
-                  <p className="text-2xl font-bold text-primary">{format(planExpiryDate, 'dd MMMM yyyy', { locale: bg })}</p>
+                <CalendarClock className="h-8 w-8 text-primary mb-1" />
+                <p className="text-sm font-semibold text-foreground">Вашият Бизнес+ план е активен до:</p>
+                <p className="text-2xl md:text-3xl font-extrabold text-primary">{format(planExpiryDate, 'dd MMMM yyyy', { locale: bg })}</p>
               </div>
             ) : (
-              <div className="flex items-baseline justify-center gap-2">
-                  <p className="text-4xl font-bold text-foreground">{selectedPlanDetails.price.toFixed(2)}€</p>
+              <div className="space-y-1">
+                <div className="flex items-baseline justify-center gap-2">
+                  <p className="text-4xl md:text-5xl font-black tracking-tight text-foreground">{selectedPlanDetails.price.toFixed(2)} €</p>
                   {billingInterval === 'yearly' && selectedPlanDetails.originalPrice && (
-                      <p className="text-xl font-medium text-muted-foreground line-through">{selectedPlanDetails.originalPrice.toFixed(2)}€</p>
+                    <p className="text-xl font-medium text-muted-foreground line-through">{selectedPlanDetails.originalPrice.toFixed(2)} €</p>
                   )}
+                </div>
+                <p className="text-sm font-medium text-muted-foreground">{selectedPlanDetails.interval}</p>
               </div>
             )}
-             <p className="text-md text-muted-foreground mt-1">{!isPlanActive ? selectedPlanDetails.interval : ''}</p>
           </div>
           
-           <p className="text-sm text-muted-foreground text-center">
-              Плащанията се обработват сигурно чрез PayPal.
+          <p className="text-xs text-muted-foreground text-center">
+            Плащанията се обработват сигурно чрез PayPal. Можете да прекратите абонамента по всяко време.
           </p>
         </CardContent>
 
-        <CardFooter className="p-8 bg-muted/30 flex-col gap-4">
-           {isPlanActive ? (
-             <Button size="lg" className="w-full text-lg py-7 shadow-lg" disabled>
-                Абонаментът е активен
-             </Button>
-           ) : !currentUser ? (
-             <Button size="lg" className="w-full text-lg py-7 shadow-lg" asChild>
-               <Link href="/login">Влезте, за да се абонирате</Link>
-             </Button>
-           ) : paypalClientId ? (
+        <CardFooter className="p-6 md:p-8 bg-muted/30 border-t border-border/40 flex-col gap-4">
+          {isPlanActive ? (
+            <Button size="lg" className="w-full text-base py-6 rounded-2xl shadow-md font-bold" disabled>
+              <CheckCircle className="h-5 w-5 mr-2 text-emerald-500" />
+              Абонаментът е активен
+            </Button>
+          ) : !currentUser ? (
+            <Button size="lg" className="w-full text-base py-6 rounded-2xl shadow-lg font-bold" asChild>
+              <Link href="/login">Влезте, за да се абонирате</Link>
+            </Button>
+          ) : paypalClientId ? (
              <div className="w-full">
                <PayPalScriptProvider options={{ "clientId": paypalClientId, currency: PAYPAL_CURRENCY, intent: 'capture' }}>
                      <PayPalButtons
@@ -376,6 +395,7 @@ function BusinessPlusContent() {
            )}
         </CardFooter>
       </Card>
+    </div>
   );
 }
 

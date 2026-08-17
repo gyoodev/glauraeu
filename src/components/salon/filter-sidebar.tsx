@@ -88,24 +88,26 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
     : `До ${maxPriceValue[0]} лв.`;
 
   return (
-    <Card className="sticky top-20 shadow-lg rounded-lg">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-lg font-semibold flex items-center">
-          <IconFilter className="mr-2 h-5 w-5 text-primary" />
+    <Card className="sticky top-20 rounded-2xl border-border/70 bg-card/80 backdrop-blur-md shadow-sm overflow-hidden">
+      <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-border/40 bg-muted/20 px-5 pt-5">
+        <CardTitle className="text-base font-bold flex items-center tracking-tight text-foreground">
+          <div className="p-1.5 rounded-lg bg-primary/10 text-primary mr-2">
+            <IconFilter className="h-4 w-4" />
+          </div>
           Филтри
         </CardTitle>
-        <Button variant="ghost" size="sm" onClick={handleClearFilters} className="text-sm">
-          <IconX className="mr-1 h-4 w-4" /> Изчисти
+        <Button variant="ghost" size="sm" onClick={handleClearFilters} className="text-xs h-8 px-2.5 rounded-lg text-muted-foreground hover:text-foreground">
+          <IconX className="mr-1 h-3.5 w-3.5" /> Изчисти
         </Button>
       </CardHeader>
-      <CardContent className="space-y-6 p-4">
-        <div>
-          <Label htmlFor="region-filter" className="text-sm font-medium">Област</Label>
+      <CardContent className="space-y-5 p-5">
+        <div className="space-y-1.5">
+          <Label htmlFor="region-filter" className="text-xs font-semibold text-foreground/80 uppercase tracking-wider">Област</Label>
           <Select value={region} onValueChange={setRegion}>
-            <SelectTrigger id="region-filter">
+            <SelectTrigger id="region-filter" className="rounded-xl border-border/80 bg-background/80 focus:ring-2 focus:ring-primary/20 text-sm">
               <SelectValue placeholder="Всички области" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl max-h-56">
               <SelectItem value={ALL_REGIONS_VALUE}>Всички области</SelectItem>
               {regionsAndCities.map(r => (
                 <SelectItem key={r.region} value={r.region}>{r.region}</SelectItem>
@@ -114,13 +116,13 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
           </Select>
         </div>
         
-        <div>
-          <Label htmlFor="location-filter" className="text-sm font-medium">Град</Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="location-filter" className="text-xs font-semibold text-foreground/80 uppercase tracking-wider">Град</Label>
           <Select value={city} onValueChange={setCity} disabled={region === ALL_REGIONS_VALUE}>
-            <SelectTrigger id="location-filter">
+            <SelectTrigger id="location-filter" className="rounded-xl border-border/80 bg-background/80 focus:ring-2 focus:ring-primary/20 text-sm">
               <SelectValue placeholder={region === ALL_REGIONS_VALUE ? "Първо изберете област" : "Всички градове"} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl max-h-56">
               <SelectItem value={ALL_CITIES_VALUE}>Всички градове</SelectItem>
               {availableCities.map(c => (
                 <SelectItem key={c} value={c}>{c}</SelectItem>
@@ -129,13 +131,13 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
           </Select>
         </div>
 
-        <div>
-          <Label htmlFor="category-filter" className="text-sm font-medium">Категория услуги</Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="category-filter" className="text-xs font-semibold text-foreground/80 uppercase tracking-wider">Категория услуги</Label>
           <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-            <SelectTrigger id="category-filter">
+            <SelectTrigger id="category-filter" className="rounded-xl border-border/80 bg-background/80 focus:ring-2 focus:ring-primary/20 text-sm">
               <SelectValue placeholder="Изберете категория" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl max-h-56">
               <SelectItem value={ALL_CATEGORIES_VALUE}>Всички категории</SelectItem>
               {categorizedServices.map(cs => (
                 <SelectItem key={cs.category} value={cs.category}>{cs.category}</SelectItem>
@@ -145,13 +147,13 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
         </div>
 
         {selectedCategory !== ALL_CATEGORIES_VALUE && servicesForSelectedCategory.length > 0 && (
-          <div>
-            <Label htmlFor="service-filter" className="text-sm font-medium">Конкретна услуга</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="service-filter" className="text-xs font-semibold text-foreground/80 uppercase tracking-wider">Конкретна услуга</Label>
             <Select value={selectedServiceId} onValueChange={setSelectedServiceId}>
-              <SelectTrigger id="service-filter">
+              <SelectTrigger id="service-filter" className="rounded-xl border-border/80 bg-background/80 focus:ring-2 focus:ring-primary/20 text-sm">
                 <SelectValue placeholder="Изберете услуга" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="rounded-xl max-h-56">
                 <SelectItem value={ALL_SERVICES_IN_CATEGORY_VALUE}>Всички услуги в категорията</SelectItem>
                 {servicesForSelectedCategory.map(service => (
                   <SelectItem key={service.id} value={service.id}>{service.name}</SelectItem>
@@ -161,8 +163,11 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
           </div>
         )}
 
-        <div>
-          <Label htmlFor="rating" className="text-sm font-medium">Рейтинг: {rating[0] === 0 ? 'Всички' : `${rating[0]}+ Звезди`}</Label>
+        <div className="space-y-2 pt-1 border-t border-border/40">
+          <div className="flex justify-between items-center">
+            <Label htmlFor="rating" className="text-xs font-semibold text-foreground/80 uppercase tracking-wider">Рейтинг</Label>
+            <span className="text-xs font-bold text-primary">{rating[0] === 0 ? 'Всички' : `${rating[0]}+ Звезди`}</span>
+          </div>
           <Slider
             id="rating"
             min={0}
@@ -174,10 +179,13 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
           />
         </div>
 
-        <div>
-          <Label htmlFor="priceSlider" className="text-sm font-medium">
-            Цена: {priceLabel}
-          </Label>
+        <div className="space-y-2 pt-1 border-t border-border/40">
+          <div className="flex justify-between items-center">
+            <Label htmlFor="priceSlider" className="text-xs font-semibold text-foreground/80 uppercase tracking-wider">
+              Цена
+            </Label>
+            <span className="text-xs font-bold text-primary">{priceLabel}</span>
+          </div>
           <Slider
             id="priceSlider"
             min={DEFAULT_MIN_PRICE}
@@ -189,7 +197,7 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
           />
         </div>
 
-        <Button onClick={handleApplyFilters} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
+        <Button onClick={handleApplyFilters} className="w-full rounded-xl font-bold shadow-md hover:shadow-lg transition-all py-5">
           Приложи филтри
         </Button>
       </CardContent>

@@ -276,20 +276,20 @@ export function Header() {
                   <span className="sr-only">Смяна на тема</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => handleSetTheme('light')}>
+              <DropdownMenuContent align="end" className="rounded-2xl border-border/70 shadow-xl bg-popover/95 backdrop-blur-md p-1.5 min-w-[140px]">
+                <DropdownMenuItem onClick={() => handleSetTheme('light')} className="rounded-xl cursor-pointer">
                   Светла
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleSetTheme('dark')}>
+                <DropdownMenuItem onClick={() => handleSetTheme('dark')} className="rounded-xl cursor-pointer">
                   Тъмна
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleSetTheme('system')}>Системна</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleSetTheme('system')} className="rounded-xl cursor-pointer">Системна</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
 
           {isLoggedIn && userRole === 'admin' && (
-            <Button variant="ghost" size="icon" asChild className="hidden md:inline-flex">
+            <Button variant="ghost" size="icon" asChild className="hidden md:inline-flex rounded-xl">
               <Link href="/admin" aria-label="Админ панел">
                 <LayoutDashboard className="h-5 w-5" />
               </Link>
@@ -305,12 +305,12 @@ export function Header() {
                 }
               }}>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative">
+                <Button variant="ghost" size="icon" className="relative rounded-xl">
                   <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (
                     <Badge
                       variant="destructive"
-                      className="absolute -top-1 -right-1 h-4 w-4 p-0 flex items-center justify-center text-xs rounded-full"
+                      className="absolute -top-1 -right-1 h-4 w-4 p-0 flex items-center justify-center text-[10px] font-bold rounded-full shadow-sm"
                     >
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </Badge>
@@ -318,11 +318,11 @@ export function Header() {
                   <span className="sr-only">Отвори известия</span>
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-80 p-0" align="end">
-                <div className="p-4 font-medium border-b">Известия</div>
+              <PopoverContent className="w-80 p-0 rounded-2xl border-border/70 shadow-xl bg-popover/95 backdrop-blur-md overflow-hidden" align="end">
+                <div className="p-4 font-bold border-b border-border/50 bg-muted/20 text-sm">Известия</div>
                 <ScrollArea className="h-[300px]">
                   {notifications.length === 0 ? (
-                    <p className="p-4 text-sm text-muted-foreground text-center">Няма нови известия.</p>
+                    <p className="p-6 text-sm text-muted-foreground text-center">Няма нови известия.</p>
                   ) : (
                     <div className="divide-y">
                       {notifications.map((notification) => (
