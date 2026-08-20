@@ -38,7 +38,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { fetchApprovedSalons } from '@/lib/salonsCache';
-import { auth, getUserProfile } from '@/lib/firebase';
+import { auth, getUserProfile, submitAssistantFeedback } from '@/lib/firebase';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import type { Salon, Service, UserProfile, WorkingHoursStructure } from '@/types';
 
@@ -392,6 +392,23 @@ function getClientFallbackAdvice(userPreferences: string): string {
 - **Резервация:** Можете директно да изберете удобен ден и свободен час от календара на всеки салон.`;
 }
 
+const RATING_DESCRIPTIONS: Record<number, string> = {
+  1: "Не останах доволен 👎",
+  2: "Има какво да се подобри 💡",
+  3: "Добро обслужване 👌",
+  4: "Много полезен асистент! 👍",
+  5: "Отлично, надмина очакванията! 🌟",
+};
+
+const FEEDBACK_TAGS = [
+  "🎯 Точни препоръки",
+  "⚡ Бързи отговори",
+  "🏷️ Полезни цени & часове",
+  "💬 Желая повече детайли",
+  "📍 Повече салони в моя град",
+  "💅 Харесва ми дизайнът",
+];
+
 export function GlauraAssistantBubble() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -410,6 +427,15 @@ export function GlauraAssistantBubble() {
   const [comparisonSalons, setComparisonSalons] = useState<MatchedSalonResult[] | null>(null);
   const [quizStep, setQuizStep] = useState<number | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<{ category?: string; goal?: string; budget?: string }>({});
+
+  // Rating & Feedback State
+  const [showRatingCard, setShowRatingCard] = useState(false);
+  const [ratingValue, setRatingValue] = useState(0);
+  const [ratingHover, setRatingHover] = useState(0);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [feedbackComment, setFeedbackComment] = useState('');
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
+  const [ratingSubmitted, setRatingSubmitted] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -706,6 +732,62 @@ export function GlauraAssistantBubble() {
     }
   };
 
+  // Automatically invite rating after interaction or timer
+  useEffect(() => {
+    if (messages.length >= 2 && !ratingSubmitted && !showRatingCard) {
+      if (typeof window !== 'undefined' && !sessionStorage.getItem('glaura_assistant_rated') && !sessionStorage.getItem('glaura_assistant_rating_dismissed')) {
+        const timer = setTimeout(() => {
+          setShowRatingCard(true);
+        }, 60000); // 1 minute after conversation
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [messages.length, ratingSubmitted, showRatingCard]);
+
+  const handleTagToggle = (tag: string) => {
+    setSelectedTags(prev =>
+      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
+    );
+  };
+
+  const handleSubmitRating = async () => {
+    if (ratingValue === 0 || isSubmittingRating) return;
+
+    setIsSubmittingRating(true);
+    try {
+      const result = await submitAssistantFeedback({
+        rating: ratingValue,
+        tags: selectedTags,
+        comment: feedbackComment.trim() || undefined,
+        userId: currentUser?.uid,
+        userName: userName || undefined,
+        userEmail: currentUser?.email || undefined,
+      });
+
+      if (result.success) {
+        setRatingSubmitted(true);
+        try {
+          sessionStorage.setItem('glaura_assistant_rated', 'true');
+        } catch {}
+        toast({
+          title: "Благодарим за оценката! ✨",
+          description: "Вашата обратна връзка е записана и ни помага да развиваме Glaura AI.",
+        });
+      }
+    } catch (err) {
+      console.error("Error submitting rating:", err);
+    } finally {
+      setIsSubmittingRating(false);
+    }
+  };
+
+  const handleDismissRating = () => {
+    setShowRatingCard(false);
+    try {
+      sessionStorage.setItem('glaura_assistant_rating_dismissed', 'true');
+    } catch {}
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -861,6 +943,16 @@ export function GlauraAssistantBubble() {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowRatingCard(!showRatingCard)}
+                    className="h-8 w-8 rounded-xl text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10"
+                    title="Оцени асистента"
+                    aria-label="Оцени асистента"
+                  >
+                    <Star className="h-4 w-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -1276,6 +1368,148 @@ export function GlauraAssistantBubble() {
                     </div>
                   </div>
                 )}
+
+                {/* Rating & Feedback Card */}
+                <AnimatePresence>
+                  {showRatingCard && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 15, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.96 }}
+                      className="p-4 rounded-2xl bg-gradient-to-b from-amber-500/15 via-primary/10 to-card border border-amber-500/35 shadow-lg space-y-3"
+                    >
+                      {!ratingSubmitted ? (
+                        <>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-1.5 text-xs font-extrabold text-foreground">
+                                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                                <span>Оценете Glaura AI Асистента</span>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground">
+                                Доволни ли сте от препоръките? Вашата оценка ни помага да развиваме асистента!
+                              </p>
+                            </div>
+                            <button
+                              onClick={handleDismissRating}
+                              className="text-muted-foreground hover:text-foreground p-1"
+                              aria-label="Затвори оценката"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+
+                          {/* 5 Star Selection */}
+                          <div className="flex flex-col items-center justify-center py-1 space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <button
+                                  key={star}
+                                  type="button"
+                                  onClick={() => setRatingValue(star)}
+                                  onMouseEnter={() => setRatingHover(star)}
+                                  onMouseLeave={() => setRatingHover(0)}
+                                  className="p-1 hover:scale-125 transition-transform"
+                                  aria-label={`${star} звезди`}
+                                >
+                                  <Star
+                                    className={`h-7 w-7 transition-colors ${
+                                      star <= (ratingHover || ratingValue)
+                                        ? 'text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]'
+                                        : 'text-muted-foreground/40 hover:text-amber-300'
+                                    }`}
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                            {(ratingHover > 0 || ratingValue > 0) && (
+                              <span className="text-[11px] font-bold text-amber-500 animate-in fade-in duration-200">
+                                {RATING_DESCRIPTIONS[ratingHover || ratingValue]}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Quick Feedback Tags */}
+                          {ratingValue > 0 && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              className="space-y-2 pt-1 overflow-hidden"
+                            >
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                                Какво Ви направи най-силно впечатление?
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {FEEDBACK_TAGS.map((tag) => {
+                                  const isSelected = selectedTags.includes(tag);
+                                  return (
+                                    <button
+                                      key={tag}
+                                      type="button"
+                                      onClick={() => handleTagToggle(tag)}
+                                      className={`text-[10px] py-1 px-2 rounded-lg border font-medium transition-all ${
+                                        isSelected
+                                          ? 'bg-primary text-white border-primary shadow-sm'
+                                          : 'bg-background/80 text-muted-foreground border-border hover:border-primary/50'
+                                      }`}
+                                    >
+                                      {tag}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Optional Comment */}
+                              <div className="pt-1">
+                                <Textarea
+                                  value={feedbackComment}
+                                  onChange={(e) => setFeedbackComment(e.target.value)}
+                                  placeholder="Споделете препоръка или какво можем да подобрим (по избор)..."
+                                  rows={2}
+                                  className="text-xs p-2.5 rounded-xl bg-background/80 border-border/70 focus:border-primary resize-none"
+                                />
+                              </div>
+
+                              {/* Action Buttons */}
+                              <div className="flex items-center justify-end gap-2 pt-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={handleDismissRating}
+                                  className="h-7 text-xs text-muted-foreground"
+                                >
+                                  По-късно
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={handleSubmitRating}
+                                  disabled={isSubmittingRating || ratingValue === 0}
+                                  className="h-7 text-xs px-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-primary text-white font-bold shadow-sm"
+                                >
+                                  {isSubmittingRating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Изпрати оценка'}
+                                </Button>
+                              </div>
+                            </motion.div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="py-3 text-center space-y-1.5 animate-in fade-in duration-300">
+                          <div className="inline-flex p-2 rounded-full bg-green-500/15 text-green-600 dark:text-green-400">
+                            <Check className="h-5 w-5" />
+                          </div>
+                          <h5 className="font-bold text-xs text-foreground">
+                            Благодарим за Вашата обратна връзка! ❤️
+                          </h5>
+                          <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
+                            Вашата оценка ни помага да развиваме и усъвършенстваме Glaura AI.
+                          </p>
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <div ref={messagesEndRef} />
               </div>

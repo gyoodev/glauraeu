@@ -341,4 +341,27 @@ export async function getNewsletterSubscriptionStatus(email: string): Promise<bo
   }
 }
 
+export async function submitAssistantFeedback(feedback: {
+  rating: number;
+  tags?: string[];
+  comment?: string;
+  userId?: string;
+  userName?: string;
+  userEmail?: string;
+}): Promise<{ success: boolean; message?: string }> {
+  if (!firestoreInstance || !isFirebaseConfigured || typeof window === 'undefined') {
+    return { success: false, message: 'Firestore не е инициализиран.' };
+  }
+  try {
+    await addDoc(collection(firestoreInstance, 'assistantFeedback'), {
+      ...feedback,
+      createdAt: serverTimestamp(),
+    });
+    return { success: true, message: 'Благодарим за Вашата оценка!' };
+  } catch (error) {
+    console.error("Error submitting assistant feedback:", error);
+    return { success: false, message: 'Грешка при записване на обратната връзка.' };
+  }
+}
+
 export { app, authInstance as auth, firestoreInstance as firestore, isFirebaseConfigured };
