@@ -806,73 +806,93 @@ export function GlauraAssistantBubble() {
         )}
       </AnimatePresence>
 
+      {/* Mobile Backdrop */}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[98] sm:hidden"
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
+
       {/* Main Assistant Chat Window */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 25, scale: 0.95 }}
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 25, scale: 0.95 }}
+            exit={{ opacity: 0, y: 20, scale: 0.96 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-24 right-4 sm:right-6 z-[90] w-[calc(100vw-2rem)] sm:w-[450px] h-[620px] max-h-[calc(100vh-8rem)] bg-card/95 backdrop-blur-2xl border border-border/80 shadow-2xl rounded-3xl overflow-hidden flex flex-col"
+            className="fixed inset-x-3 bottom-3 top-16 sm:top-auto sm:bottom-24 sm:right-6 sm:left-auto z-[100] w-auto sm:w-[450px] max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100vh-7rem)] sm:h-[620px] bg-card/95 backdrop-blur-2xl border border-border/80 shadow-2xl rounded-3xl overflow-hidden flex flex-col"
             role="dialog"
             aria-label="Glaura AI Beauty Assistant"
           >
             {/* Header */}
-            <div className="p-3.5 border-b border-border/60 bg-gradient-to-r from-purple-600/15 via-primary/10 to-indigo-600/15 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="relative">
-                  <div className="p-2 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-card ring-1 ring-green-400" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="font-extrabold text-sm text-foreground tracking-tight">
-                      Glaura Асистент
-                    </h3>
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/40 bg-primary/10 text-primary font-semibold">
-                      AI 2.0
-                    </Badge>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">
-                    {userName ? `Личен гид за ${userName}` : 'Личен гид за салони & резервации'}
-                  </p>
-                </div>
-              </div>
+            <div className="p-3 sm:p-3.5 border-b border-border/60 bg-gradient-to-r from-purple-600/15 via-primary/10 to-indigo-600/15 flex flex-col shrink-0">
+              {/* Mobile Drag/Close Pill */}
+              <div className="sm:hidden w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-2" />
 
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={startQuiz}
-                  className="h-7 w-7 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10"
-                  title="Бърз Бюти Тест"
-                >
-                  <Award className="h-3.5 w-3.5" />
-                </Button>
-                {messages.length > 0 && (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative shrink-0">
+                    <div className="p-2 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md">
+                      <Sparkles className="h-4 w-4" />
+                    </div>
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-card ring-1 ring-green-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="font-extrabold text-sm text-foreground tracking-tight truncate">
+                        Glaura Асистент
+                      </h3>
+                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/40 bg-primary/10 text-primary font-semibold shrink-0">
+                        AI 2.0
+                      </Badge>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground truncate">
+                      {userName ? `Личен гид за ${userName}` : 'Личен гид за салони & резервации'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0 ml-2">
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={handleReset}
-                    className="h-7 w-7 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                    title="Нов разговор"
-                    aria-label="Изчисти разговора"
+                    onClick={startQuiz}
+                    className="h-8 w-8 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10"
+                    title="Бърз Бюти Тест"
+                    aria-label="Бърз Бюти Тест"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <Award className="h-4 w-4" />
                   </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setIsOpen(false)}
-                  className="h-7 w-7 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                  aria-label="Затвори асистента"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
+                  {messages.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleReset}
+                      className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                      title="Нов разговор"
+                      aria-label="Изчисти разговора"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsOpen(false)}
+                    className="h-8 w-8 rounded-xl text-foreground hover:text-foreground hover:bg-muted bg-muted/40"
+                    aria-label="Затвори асистента"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             </div>
 
@@ -1359,7 +1379,7 @@ export function GlauraAssistantBubble() {
 
       {/* Floating Trigger Bubble */}
       <motion.div
-        className="fixed bottom-6 right-6 z-[90]"
+        className={`fixed bottom-6 right-6 z-[90] ${isOpen ? 'hidden sm:block' : 'block'}`}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
       >
