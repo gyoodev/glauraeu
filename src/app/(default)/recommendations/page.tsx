@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { RecommendationForm } from '@/components/ai/recommendation-form';
 import { RecommendationResults } from '@/components/ai/recommendation-results';
-import { Wand2, Sparkles, Bot, Compass, ArrowRight } from 'lucide-react';
+import { Wand2, Sparkles, Bot, Compass, ArrowRight, MessageSquare, CheckCircle2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 type RecommendSalonsOutput = {
   recommendations: string;
@@ -21,6 +22,16 @@ export default function RecommendationsPage() {
   const [recommendationOutput, setRecommendationOutput] = useState<RecommendSalonsOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+
+  const handleOpenFloatingAssistant = (preset?: string) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('open-glaura-assistant', {
+          detail: { prompt: preset }
+        })
+      );
+    }
+  };
 
   const handleFormSubmit = async (data: RecommendationFormData) => {
     setIsLoading(true);
@@ -70,7 +81,7 @@ export default function RecommendationsPage() {
         <header className="text-center space-y-4">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold shadow-sm">
             <Bot className="h-4 w-4 text-primary animate-pulse" />
-            <span>AI Beauty & Wellness Асистент</span>
+            <span>Glaura AI Beauty & Wellness Асистент</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-foreground">
@@ -79,6 +90,21 @@ export default function RecommendationsPage() {
           
           <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             Опишете какво търсите или какъв стил предпочитате, и нашият интелигентен модел ще подбере точните салони и процедури специално за Вас.
+          </p>
+
+          {/* Quick Floating Assistant Trigger Banner */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Button
+              onClick={() => handleOpenFloatingAssistant()}
+              size="lg"
+              className="rounded-2xl font-bold bg-gradient-to-r from-purple-600 via-primary to-indigo-600 shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all text-sm px-6"
+            >
+              <Sparkles className="mr-2 h-4 w-4 animate-pulse" />
+              Отвори Плаващия Glaura AI Асистент
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            💡 Glaura AI Асистентът е на разположение на <strong>всяка страница</strong> в долния десен ъгъл!
           </p>
         </header>
         

@@ -26,7 +26,6 @@ import { mapNotification } from '@/utils/mappers';
 const navItems = [
   { href: '/', label: 'Начало' },
   { href: '/salons', label: 'Салони' },
-  { href: '/recommendations', label: 'Glaura Препоръка' }, // Assuming this should also be updated
   { href: '/contact', label: 'Контакти' },
 ];
 
@@ -244,16 +243,11 @@ export function Header() {
         </Link>
 
         <nav className="hidden flex-1 items-center space-x-1.5 md:flex pr-4">
-          {navItems.map((item) => {
-             if (item.label === 'Glaura Препоръка' && !isLoggedIn) {
-              return null;
-            }
-            return (
-              <Button key={item.label} variant="ghost" asChild className="rounded-xl font-medium text-sm text-foreground/80 hover:text-foreground hover:bg-primary/10 transition-colors">
-                <Link href={item.href}>{item.label}</Link>
-              </Button>
-            );
-          })}
+          {navItems.map((item) => (
+            <Button key={item.label} variant="ghost" asChild className="rounded-xl font-medium text-sm text-foreground/80 hover:text-foreground hover:bg-primary/10 transition-colors">
+              <Link href={item.href}>{item.label}</Link>
+            </Button>
+          ))}
           {isLoggedIn && (userRole === 'business' || userRole === 'business+') && (
             <Button variant="ghost" asChild className="rounded-xl font-medium text-sm text-primary hover:bg-primary/10 transition-colors">
               <Link href="/business/manage">Управление на Бизнеса</Link>
@@ -397,16 +391,11 @@ export function Header() {
             <SheetContent side="right" className="w-[300px] sm:w-[400px]">
               <SheetTitle className="sr-only">Меню за навигация</SheetTitle>
               <nav className="flex flex-col space-y-2 mt-6">
-                {navItems.map((item) => {
-                  if (item.label === 'Glowy Препоръка' && !isLoggedIn) {
-                    return null;
-                  }
-                  return (
-                    <Button key={item.label} variant="ghost" asChild className="justify-start text-base py-3" onClick={() => setIsMobileMenuOpen(false)}>
-                      <Link href={item.href}>{item.label}</Link>
-                    </Button>
-                  );
-                })}
+                {navItems.map((item) => (
+                  <Button key={item.label} variant="ghost" asChild className="justify-start text-base py-3" onClick={() => setIsMobileMenuOpen(false)}>
+                    <Link href={item.href}>{item.label}</Link>
+                  </Button>
+                ))}
                 {isLoggedIn && (userRole === 'business' || userRole === 'business+') && (
                    <Button variant="ghost" asChild className="justify-start text-base py-3" onClick={() => setIsMobileMenuOpen(false)}>
                     <Link href="/business/manage">Управление на Бизнеса</Link>

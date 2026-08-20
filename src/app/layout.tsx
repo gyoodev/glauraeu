@@ -9,6 +9,7 @@ import { CookieConsentBanner } from '@/components/layout/CookieConsentBanner';
 import { PWAInstallBanner } from '@/components/layout/PWAInstallBanner';
 import { Header } from '@/components/layout/header';
 import { ClientFooter } from '@/components/layout/client-footer';
+import { GlauraAssistantBubble } from '@/components/ai/GlauraAssistantBubble';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin', 'cyrillic-ext', 'latin-ext'],
@@ -58,6 +59,7 @@ export default function RootLayout({
         <Toaster />
         <CookieConsentBanner />
         <PWAInstallBanner />
+        <GlauraAssistantBubble />
       </body>
     </html>
   );
