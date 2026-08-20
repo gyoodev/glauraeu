@@ -799,7 +799,7 @@ export function GlauraAssistantBubble() {
     const lines = content.split('\n').filter(line => line.trim().length > 0);
 
     return (
-      <div className="space-y-2 text-sm leading-relaxed">
+      <div className="space-y-2 text-xs sm:text-sm leading-relaxed w-full box-border">
         {lines.map((line, idx) => {
           const isHeading = line.startsWith('###') || line.startsWith('##') || (line.startsWith('**') && line.endsWith('**'));
           const isBullet = line.startsWith('- ') || line.startsWith('* ') || /^\d+\./.test(line);
@@ -817,9 +817,9 @@ export function GlauraAssistantBubble() {
             const cleanText = line.replace(/^[-*]|\d+\.\s*/, '');
             const parts = cleanText.split(/(\*\*.*?\*\*)/g);
             return (
-              <div key={idx} className="flex items-start gap-2 p-2 rounded-xl bg-muted/40 border border-border/40 text-xs sm:text-sm">
+              <div key={idx} className="flex items-start gap-2 p-2.5 rounded-xl bg-muted/40 border border-border/40 text-xs sm:text-sm w-full box-border">
                 <div className="h-1.5 w-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                <div className="flex-1 text-foreground/90">
+                <div className="flex-1 text-foreground/90 break-words">
                   {parts.map((part, pIdx) => {
                     if (part.startsWith('**') && part.endsWith('**')) {
                       return <strong key={pIdx} className="font-bold text-foreground">{part.slice(2, -2)}</strong>;
@@ -832,7 +832,7 @@ export function GlauraAssistantBubble() {
           }
 
           return (
-            <p key={idx} className="text-foreground/85 text-xs sm:text-sm">
+            <p key={idx} className="text-foreground/85 text-xs sm:text-sm break-words">
               {line}
             </p>
           );
@@ -910,7 +910,7 @@ export function GlauraAssistantBubble() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.96 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed inset-x-3 bottom-3 top-16 sm:top-auto sm:bottom-24 sm:right-6 sm:left-auto z-[100] w-auto sm:w-[450px] max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100vh-7rem)] sm:h-[620px] bg-card/95 backdrop-blur-2xl border border-border/80 shadow-2xl rounded-3xl overflow-hidden flex flex-col"
+            className="fixed inset-x-2.5 sm:inset-x-auto sm:right-6 sm:left-auto bottom-2.5 sm:bottom-24 top-16 sm:top-auto z-[100] w-auto max-w-[460px] sm:w-[450px] mx-auto sm:mx-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100vh-7rem)] sm:h-[620px] bg-card/95 backdrop-blur-2xl border border-border/80 shadow-2xl rounded-3xl overflow-hidden flex flex-col box-border"
             role="dialog"
             aria-label="Glaura AI Beauty Assistant"
           >
@@ -919,7 +919,7 @@ export function GlauraAssistantBubble() {
               {/* Mobile Drag/Close Pill */}
               <div className="sm:hidden w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-2" />
 
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between w-full">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="relative shrink-0">
                     <div className="p-2 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md">
@@ -989,12 +989,12 @@ export function GlauraAssistantBubble() {
             </div>
 
             {/* Chat Body */}
-            <ScrollArea className="flex-1 p-4 overflow-y-auto">
-              <div className="space-y-4">
+            <ScrollArea className="flex-1 w-full p-3 sm:p-4 overflow-y-auto box-border">
+              <div className="space-y-3.5 sm:space-y-4 w-full max-w-full box-border">
                 {/* Welcome Card & Personalization */}
                 {messages.length === 0 && (
-                  <div className="space-y-3.5">
-                    <div className="p-4 rounded-2xl bg-gradient-to-b from-primary/10 via-purple-500/5 to-transparent border border-primary/20 space-y-2 text-center sm:text-left">
+                  <div className="space-y-3 w-full">
+                    <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-b from-primary/10 via-purple-500/5 to-transparent border border-primary/20 space-y-2 text-left w-full box-border">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/15 text-primary text-[11px] font-bold mb-0.5">
                         <Bot className="h-3.5 w-3.5" />
                         <span>{userName ? `Здравейте, ${userName}! ✨` : 'Здравейте! ✨'}</span>
@@ -1010,39 +1010,39 @@ export function GlauraAssistantBubble() {
                     {/* Interactive Beauty Quiz Banner */}
                     <div
                       onClick={startQuiz}
-                      className="p-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-primary/15 border border-amber-500/30 hover:border-amber-500/60 cursor-pointer transition-all flex items-center justify-between group shadow-sm"
+                      className="p-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-primary/15 border border-amber-500/30 hover:border-amber-500/60 cursor-pointer transition-all flex items-center justify-between group shadow-sm w-full box-border"
                     >
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform shrink-0">
                           <Award className="h-4 w-4" />
                         </div>
-                        <div>
-                          <p className="font-bold text-xs text-foreground">
+                        <div className="min-w-0">
+                          <p className="font-bold text-xs text-foreground truncate">
                             Не сте сигурни какво търсите?
                           </p>
-                          <p className="text-[10px] text-muted-foreground">
-                            Направете 30-секунден Бюти Тест за стил и процедура
+                          <p className="text-[10px] text-muted-foreground truncate">
+                            Направете 30-секунден Бюти Тест за стил
                           </p>
                         </div>
                       </div>
-                      <ArrowRight className="h-4 w-4 text-amber-500 group-hover:translate-x-1 transition-transform" />
+                      <ArrowRight className="h-4 w-4 text-amber-500 group-hover:translate-x-1 transition-transform shrink-0 ml-1.5" />
                     </div>
 
                     {/* Preset Inspiration Pills */}
-                    <div className="space-y-2">
+                    <div className="space-y-2 w-full">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                         <Sparkles className="h-3 w-3 text-amber-500" />
                         Бързи опции & свободни часове:
                       </span>
-                      <div className="grid grid-cols-1 gap-1.5">
+                      <div className="grid grid-cols-1 gap-1.5 w-full">
                         {PRESET_IDEAS.map((preset, index) => (
                           <button
                             key={index}
                             onClick={() => handlePresetSelect(preset)}
-                            className="text-xs p-2.5 rounded-xl bg-muted/40 hover:bg-primary/15 hover:text-primary border border-border/60 hover:border-primary/40 transition-all text-left font-medium flex items-center justify-between group shadow-sm hover:shadow"
+                            className="text-xs p-2.5 sm:p-3 rounded-xl bg-muted/40 hover:bg-primary/15 hover:text-primary border border-border/60 hover:border-primary/40 transition-all text-left font-medium flex items-center justify-between group shadow-sm hover:shadow w-full box-border"
                           >
-                            <span className="line-clamp-1">{preset.label}</span>
-                            <ArrowRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-primary shrink-0 ml-2" />
+                            <span className="line-clamp-1 flex-1 pr-2">{preset.label}</span>
+                            <ArrowRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-primary shrink-0" />
                           </button>
                         ))}
                       </div>
@@ -1131,13 +1131,13 @@ export function GlauraAssistantBubble() {
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
-                    className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
+                    className={`flex flex-col w-full ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`max-w-[94%] p-3.5 rounded-2xl shadow-sm text-xs sm:text-sm ${
+                      className={`p-3 sm:p-3.5 rounded-2xl shadow-sm text-xs sm:text-sm break-words box-border ${
                         msg.sender === 'user'
-                          ? 'bg-gradient-to-r from-purple-600 to-primary text-white rounded-br-none'
-                          : 'bg-muted/60 border border-border/60 text-foreground rounded-bl-none'
+                          ? 'max-w-[88%] sm:max-w-[82%] bg-gradient-to-r from-purple-600 to-primary text-white rounded-br-none'
+                          : 'w-full max-w-full bg-muted/60 border border-border/60 text-foreground rounded-bl-none'
                       }`}
                     >
                       {msg.sender === 'assistant' ? (
@@ -1557,8 +1557,8 @@ export function GlauraAssistantBubble() {
             </div>
 
             {/* Input Bar with Voice & Send */}
-            <div className="p-3 bg-card border-t border-border/60 shrink-0">
-              <div className="relative flex items-center">
+            <div className="p-3 sm:p-3.5 bg-card border-t border-border/60 shrink-0 w-full box-border">
+              <div className="relative flex items-center w-full">
                 <Textarea
                   ref={inputRef}
                   value={inputValue}
@@ -1567,7 +1567,7 @@ export function GlauraAssistantBubble() {
                   placeholder={isListening ? 'Слушам Ви... Говорете сега' : 'Опишете какво търсите или питайте за свободен час...'}
                   rows={1}
                   disabled={isLoading}
-                  className={`min-h-[44px] max-h-24 pr-20 text-xs sm:text-sm py-3 px-3.5 rounded-2xl bg-muted/40 border-border/70 focus:border-primary resize-none transition-all ${
+                  className={`w-full min-h-[44px] max-h-24 pr-20 text-xs sm:text-sm py-3 px-3.5 rounded-2xl bg-muted/40 border-border/70 focus:border-primary resize-none transition-all box-border ${
                     isListening ? 'border-red-500/80 ring-2 ring-red-500/20 bg-red-500/5' : ''
                   }`}
                 />
@@ -1600,7 +1600,7 @@ export function GlauraAssistantBubble() {
                   </Button>
                 </div>
               </div>
-              <div className="flex items-center justify-between mt-1 px-1 text-[10px] text-muted-foreground">
+              <div className="flex items-center justify-between mt-1.5 px-1 text-[10px] text-muted-foreground w-full">
                 <span className="flex items-center gap-1">
                   🎙️ Гласово въвеждане или Enter за изпращане
                 </span>
