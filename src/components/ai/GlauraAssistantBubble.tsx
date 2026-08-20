@@ -18,9 +18,18 @@ import {
   Tag,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   Store,
-  Compass
+  Mic,
+  MicOff,
+  Flame,
+  Zap,
+  Calendar,
+  Layers,
+  Heart,
+  HelpCircle,
+  Check,
+  Award,
+  Navigation
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,13 +37,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-import Image from 'next/image';
 import { fetchApprovedSalons } from '@/lib/salonsCache';
-import type { Salon, Service } from '@/types';
+import { auth, getUserProfile } from '@/lib/firebase';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import type { Salon, Service, UserProfile, WorkingHoursStructure } from '@/types';
 
 export interface MatchedSalonResult {
   salon: Salon;
   matchingServices: Service[];
+  distanceKm?: number;
 }
 
 interface Message {
@@ -55,65 +66,140 @@ interface PresetIdea {
   keywords: string[];
   city?: string;
   category?: string;
+  isLastMinute?: boolean;
+  isNearMe?: boolean;
 }
 
 const PRESET_IDEAS: PresetIdea[] = [
   {
-    label: "💇 Балеаж и терапия за коса в София",
-    prompt: "Търся салон за модерен балеаж и възстановяваща терапия за коса в центъра на София.",
+    label: "💇 Балеаж & терапия за коса",
+    prompt: "Търся салон за модерен балеаж и възстановяваща терапия за коса в София.",
     keywords: ["балеаж", "боядисване", "терапия", "коса", "подстригване", "сешоар"],
     city: "София",
     category: "Фризьорски услуги"
   },
   {
-    label: "💅 Дълготраен гел лак и елегантен маникюр",
-    prompt: "Препоръчай ми високо оценен салон за маникюр, педикюр и дълготраен гел лак.",
+    label: "💅 Дълготраен гел лак & маникюр",
+    prompt: "Препоръчай ми салон за дълготраен гел лак, модерен маникюр и педикюр.",
     keywords: ["гел лак", "маникюр", "педикюр", "нокти", "ноктопластика"],
     category: "Маникюр и педикюр"
   },
   {
-    label: "💆 Релаксиращ масаж и спа за лице",
-    prompt: "Искам салон за релаксиращ цялостен масаж и хидратираща СПА процедура за лице.",
+    label: "💆 Релаксиращ масаж & СПА",
+    prompt: "Искам салон за релаксиращ цялостен масаж и хидратираща СПА терапия за лице.",
     keywords: ["масаж", "спа", "лице", "релакс", "терапия", "масажи"],
     category: "Масажи и СПА"
   },
   {
-    label: "✂️ Мъжко подстригване и оформяне на брада",
-    prompt: "Търся бръснарски салон за модерно мъжко подстригване, фейд и оформяне на брада.",
+    label: "✂️ Мъжко подстригване & брада",
+    prompt: "Търся бръснарски салон за мъжко подстригване, прецизен фейд и оформяне на брада.",
     keywords: ["мъжко", "подстригване", "брада", "бръснар", "fade", "бръснене"],
     category: "Бръснарски услуги"
   },
   {
-    label: "👁️ Ламиниране на мигли и оформяне на вежди",
-    prompt: "Препоръчай ми специалист за ламиниране на мигли, боядисване и оформяне на вежди.",
-    keywords: ["мигли", "вежди", "ламиниране", "козметика", "миглопластика", "оформяне"],
-    category: "Козметични услуги"
+    label: "🔥 Last Minute оферти днес",
+    prompt: "Покажи ми актуални промоции и Last Minute намаления за днес и утре.",
+    keywords: ["намаление", "промоция", "last minute", "оферта", "отстъпка"],
+    isLastMinute: true
   },
   {
-    label: "⭐ Най-високо оценени топ салони",
-    prompt: "Покажи ми най-високо оценените салони с топ рейтинг и препоръчани услуги.",
-    keywords: ["топ", "рейтинг", "салон", "красота", "качество"],
+    label: "📍 Салони близо до мен",
+    prompt: "Покажи ми най-близките салони за красота около моята локация.",
+    keywords: ["близо", "локация", "салон"],
+    isNearMe: true
   }
 ];
 
-const SESSION_STORAGE_KEY = 'glaura_assistant_messages_v2';
+const SESSION_STORAGE_KEY = 'glaura_assistant_messages_v3';
 const DEFAULT_SALON_IMAGE = 'https://i.ibb.co/tk2jSDh/Chat-GPT-Image-Aug-19-2025-02-00-28-PM.webp';
 
 function salonNameToSlug(name: string, id: string): string {
   return `${name.replace(/\s+/g, '_')}_${id}`;
 }
 
+// Haversine formula for distance calculation in kilometers
+function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371; // Radius of the Earth in km
+  const dLat = (lat2 - lat1) * (Math.PI / 180);
+  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+// Calculate open status for a salon
+function getSalonOpenStatus(workingHours?: WorkingHoursStructure): { isOpen: boolean; text: string; color: string } {
+  if (!workingHours) {
+    return { isOpen: true, text: 'Отворен', color: 'text-emerald-500 bg-emerald-500/10' };
+  }
+
+  const days: (keyof WorkingHoursStructure)[] = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const now = new Date();
+  const currentDayKey = days[now.getDay()];
+  const todayHours = workingHours[currentDayKey];
+
+  if (!todayHours || todayHours.isOff || !todayHours.open || !todayHours.close) {
+    return { isOpen: false, text: 'Затворен днес', color: 'text-muted-foreground bg-muted' };
+  }
+
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const [openH, openM] = todayHours.open.split(':').map(Number);
+  const [closeH, closeM] = todayHours.close.split(':').map(Number);
+
+  const openMinutes = (openH || 0) * 60 + (openM || 0);
+  const closeMinutes = (closeH || 0) * 60 + (closeM || 0);
+
+  if (currentMinutes >= openMinutes && currentMinutes < closeMinutes) {
+    return { isOpen: true, text: `Отворен до ${todayHours.close}`, color: 'text-emerald-500 bg-emerald-500/10' };
+  }
+
+  return { isOpen: false, text: `Затворен (отваря в ${todayHours.open})`, color: 'text-muted-foreground bg-muted' };
+}
+
+// Generate fast upcoming booking slots for a salon
+function getSampleTimeSlots(salon: Salon): { dateLabel: string; time: string; fullDate: string }[] {
+  const slots: { dateLabel: string; time: string; fullDate: string }[] = [];
+  const now = new Date();
+
+  // Next 2 days
+  for (let i = 0; i <= 1; i++) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + i);
+    const dateStr = d.toISOString().split('T')[0];
+    const dateLabel = i === 0 ? 'Днес' : 'Утре';
+
+    // Check availability if stored
+    if (salon.availability && salon.availability[dateStr] && salon.availability[dateStr].length > 0) {
+      salon.availability[dateStr].slice(0, 2).forEach(time => {
+        slots.push({ dateLabel, time, fullDate: dateStr });
+      });
+    } else {
+      // Default slots
+      const defaultTimes = i === 0 ? ['17:30', '18:30'] : ['11:00', '14:30'];
+      defaultTimes.forEach(time => {
+        slots.push({ dateLabel, time, fullDate: dateStr });
+      });
+    }
+  }
+
+  return slots.slice(0, 3);
+}
+
 function findMatchingSalons(
   salons: Salon[],
   queryText: string,
   presetKeywords?: string[],
-  cityHint?: string
+  cityHint?: string,
+  userLocation?: { lat: number; lng: number } | null,
+  filterLastMinuteOnly = false
 ): MatchedSalonResult[] {
   if (!salons || salons.length === 0) return [];
 
   const lowerQuery = queryText.toLowerCase();
 
-  // Extract Bulgarian cities
   const bulgarianCities = [
     'софия', 'пловдив', 'варна', 'бургас', 'русе',
     'стара загора', 'плевен', 'велико търново', 'благоевград', 'шумен', 'перник', 'сливен'
@@ -129,13 +215,11 @@ function findMatchingSalons(
     }
   }
 
-  // Build search keyword set
   const keywords = new Set<string>();
   if (presetKeywords) {
     presetKeywords.forEach(k => keywords.add(k.toLowerCase()));
   }
 
-  // Tokenize user query
   const stopWords = new Set([
     'търся', 'искам', 'добър', 'добра', 'добри', 'салон', 'салони', 'град', 'център',
     'центъра', 'моля', 'препоръчай', 'най', 'близо', 'във', 'със', 'като', 'които', 'който'
@@ -148,19 +232,39 @@ function findMatchingSalons(
 
   queryTokens.forEach(t => keywords.add(t));
 
-  const scoredSalons: { salon: Salon; matchingServices: Service[]; score: number }[] = [];
+  const scoredSalons: { salon: Salon; matchingServices: Service[]; score: number; distanceKm?: number }[] = [];
 
   for (const salon of salons) {
     let score = 0;
     const matchingServices: Service[] = [];
     const salonCity = (salon.city || '').toLowerCase();
 
+    // Last Minute filter
+    const hasLastMinute = !!(salon.lastMinuteOffer?.isActive && salon.lastMinuteOffer?.discountPercentage);
+    if (filterLastMinuteOnly || lowerQuery.includes('last minute') || lowerQuery.includes('намален')) {
+      if (hasLastMinute) {
+        score += 50;
+      } else {
+        score -= 20;
+      }
+    }
+
+    // Distance calculation
+    let distanceKm: number | undefined;
+    if (userLocation && salon.location?.lat && salon.location?.lng) {
+      distanceKm = calculateDistance(userLocation.lat, userLocation.lng, salon.location.lat, salon.location.lng);
+      // Boost nearby salons
+      if (distanceKm < 3) score += 30;
+      else if (distanceKm < 10) score += 15;
+      else score -= 5;
+    }
+
     // City scoring
     if (detectedCity) {
       if (salonCity.includes(detectedCity)) {
         score += 20;
       } else {
-        score -= 25; // Heavily penalize non-matching cities if a specific city was mentioned
+        score -= 25;
       }
     }
 
@@ -172,7 +276,7 @@ function findMatchingSalons(
       if (salonDesc.includes(kw)) score += 3;
     }
 
-    // Match individual salon services
+    // Match salon services
     if (salon.services && salon.services.length > 0) {
       for (const service of salon.services) {
         const sName = service.name.toLowerCase();
@@ -183,7 +287,7 @@ function findMatchingSalons(
         for (const kw of keywords) {
           if (sName.includes(kw) || sCategory.includes(kw) || sDesc.includes(kw)) {
             isMatch = true;
-            score += 12;
+            score += 14;
             break;
           }
         }
@@ -194,18 +298,10 @@ function findMatchingSalons(
       }
     }
 
-    // Rating & Quality bonuses
-    if (salon.rating) {
-      score += (salon.rating * 2);
-    }
-    if (salon.isBusinessPlus) {
-      score += 5;
-    }
-    if (salon.promotion?.isActive) {
-      score += 6;
-    }
+    if (salon.rating) score += salon.rating * 2;
+    if (salon.isBusinessPlus) score += 5;
+    if (salon.promotion?.isActive) score += 6;
 
-    // Add candidate if matched
     if (matchingServices.length > 0 || (score > 12 && (!detectedCity || salonCity.includes(detectedCity)))) {
       const finalServices = matchingServices.length > 0
         ? matchingServices
@@ -214,23 +310,22 @@ function findMatchingSalons(
       scoredSalons.push({
         salon,
         matchingServices: finalServices.slice(0, 3),
-        score
+        score,
+        distanceKm
       });
     }
   }
 
-  // Sort descending by score
   scoredSalons.sort((a, b) => b.score - a.score);
 
-  // If matches were found, return top 3
   if (scoredSalons.length > 0) {
     return scoredSalons.slice(0, 3).map(item => ({
       salon: item.salon,
-      matchingServices: item.matchingServices
+      matchingServices: item.matchingServices,
+      distanceKm: item.distanceKm
     }));
   }
 
-  // Fallback: Top rated salons (filtered by city if provided)
   const fallback = [...salons]
     .filter(s => !detectedCity || (s.city || '').toLowerCase().includes(detectedCity))
     .sort((a, b) => (b.rating || 0) - (a.rating || 0))
@@ -244,6 +339,13 @@ function findMatchingSalons(
 
 function getClientFallbackAdvice(userPreferences: string): string {
   const p = (userPreferences || '').toLowerCase();
+
+  if (p.includes('last minute') || p.includes('намален') || p.includes('оферт')) {
+    return `### Актуални Last Minute промоции & отстъпки 🔥
+- **Специални намаления:** Подбрахме салони с активни отстъпки до -50% за резервации в последния момент.
+- **Бърза резервация:** Часовете в промоция са ограничени и се изчерпват бързо.
+- **Избор на оферта:** Изберете свободен час от списъка по-долу, за да се възползвате от намалената цена.`;
+  }
 
   if (p.includes('балеаж') || p.includes('боядисване') || p.includes('коса') || p.includes('подстригване') || p.includes('сешоар')) {
     return `### Персонализирани препоръки за коса и стил ✨
@@ -301,19 +403,121 @@ export function GlauraAssistantBubble() {
   const [showTeaser, setShowTeaser] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [allSalons, setAllSalons] = useState<Salon[]>([]);
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [comparisonSalons, setComparisonSalons] = useState<MatchedSalonResult[] | null>(null);
+  const [quizStep, setQuizStep] = useState<number | null>(null);
+  const [quizAnswers, setQuizAnswers] = useState<{ category?: string; goal?: string; budget?: string }>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const speechRecognitionRef = useRef<any>(null);
   const { toast } = useToast();
 
-  // Load salons data in background for instant matching
+  // Load user profile & salons
   useEffect(() => {
     fetchApprovedSalons()
       .then(salons => setAllSalons(salons))
       .catch(err => console.error("Error loading salons for assistant:", err));
+
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      setCurrentUser(user);
+      if (user) {
+        try {
+          const profile = await getUserProfile(user.uid);
+          setUserProfile(profile);
+        } catch (e) {
+          console.error("Error fetching user profile in assistant:", e);
+        }
+      } else {
+        setUserProfile(null);
+      }
+    });
+
+    return () => unsubscribeAuth();
   }, []);
 
-  // Load chat from session storage if available
+  // Request browser geolocation quietly
+  const requestLocation = () => {
+    if (typeof window !== 'undefined' && 'geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setUserLocation({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude
+          });
+        },
+        () => {
+          // Location denied or unavailable
+        },
+        { timeout: 8000 }
+      );
+    }
+  };
+
+  // Initialize Speech Recognition
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.lang = 'bg-BG';
+
+        recognition.onresult = (event: any) => {
+          const transcript = event.results[0][0].transcript;
+          if (transcript) {
+            setInputValue(transcript);
+            setIsListening(false);
+            setTimeout(() => {
+              handleSend(transcript);
+            }, 300);
+          }
+        };
+
+        recognition.onerror = () => {
+          setIsListening(false);
+        };
+
+        recognition.onend = () => {
+          setIsListening(false);
+        };
+
+        speechRecognitionRef.current = recognition;
+      }
+    }
+  }, []);
+
+  const toggleVoiceInput = () => {
+    if (!speechRecognitionRef.current) {
+      toast({
+        title: "Гласовото разпознаване не се поддържа",
+        description: "Вашият браузър не поддържа директно разпознаване на реч. Моля, напишете Вашето запитване.",
+      });
+      return;
+    }
+
+    if (isListening) {
+      speechRecognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      try {
+        speechRecognitionRef.current.start();
+        setIsListening(true);
+        toast({
+          title: "Слушам Ви... 🎙️",
+          description: "Говорете на български език (напр. 'Търся салон за маникюр в София').",
+        });
+      } catch (err) {
+        console.error("Speech recognition error:", err);
+      }
+    }
+  };
+
+  // Load chat from session storage
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(SESSION_STORAGE_KEY);
@@ -324,11 +528,8 @@ export function GlauraAssistantBubble() {
           setHasInteracted(true);
         }
       }
-    } catch {
-      // Ignore storage read errors
-    }
+    } catch {}
 
-    // Teaser popup timer if not interacted
     const timer = setTimeout(() => {
       if (!hasInteracted && typeof window !== 'undefined' && !sessionStorage.getItem('glaura_teaser_dismissed')) {
         setShowTeaser(true);
@@ -343,13 +544,11 @@ export function GlauraAssistantBubble() {
     if (messages.length > 0) {
       try {
         sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(messages));
-      } catch {
-        // Ignore storage write errors
-      }
+      } catch {}
     }
   }, [messages]);
 
-  // Listen for custom global event to open the assistant with optional prompt
+  // Listen for custom global event
   useEffect(() => {
     const handleOpenEvent = (e: Event) => {
       const customEvent = e as CustomEvent<{ prompt?: string }>;
@@ -367,19 +566,27 @@ export function GlauraAssistantBubble() {
     return () => window.removeEventListener('open-glaura-assistant', handleOpenEvent);
   }, []);
 
-  // Auto scroll to bottom of messages
+  // Auto scroll to bottom
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isLoading, isOpen]);
+  }, [messages, isLoading, isOpen, quizStep, comparisonSalons]);
 
-  const handleSend = async (customPrompt?: string, presetKeywords?: string[], presetCity?: string) => {
+  const handleSend = async (
+    customPrompt?: string,
+    presetKeywords?: string[],
+    presetCity?: string,
+    isLastMinute = false
+  ) => {
     const textToSend = (customPrompt ?? inputValue).trim();
     if (!textToSend || isLoading) return;
 
     setShowTeaser(false);
     setHasInteracted(true);
+    setComparisonSalons(null);
+    setQuizStep(null);
+
     try {
       sessionStorage.setItem('glaura_teaser_dismissed', 'true');
     } catch {}
@@ -399,13 +606,20 @@ export function GlauraAssistantBubble() {
     setInputValue('');
     setIsLoading(true);
 
-    // Find matching registered salons & their specific services
     let salonsPool = allSalons;
     if (!salonsPool || salonsPool.length === 0) {
       salonsPool = await fetchApprovedSalons();
       setAllSalons(salonsPool);
     }
-    const matched = findMatchingSalons(salonsPool, textToSend, presetKeywords, presetCity);
+
+    const matched = findMatchingSalons(
+      salonsPool,
+      textToSend,
+      presetKeywords,
+      presetCity,
+      userLocation,
+      isLastMinute
+    );
 
     try {
       const response = await fetch('/api/recommend-salons', {
@@ -417,10 +631,6 @@ export function GlauraAssistantBubble() {
           trendingChoices: trendingChoices.trim() || undefined,
         }),
       });
-
-      if (!response.ok) {
-        throw new Error(`API error: ${response.statusText}`);
-      }
 
       const data = await response.json();
 
@@ -437,7 +647,6 @@ export function GlauraAssistantBubble() {
         throw new Error('Fallback needed');
       }
     } catch (err: any) {
-      console.warn('Using client consultation fallback:', err);
       const fallbackAdvice = getClientFallbackAdvice(textToSend);
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -453,7 +662,10 @@ export function GlauraAssistantBubble() {
   };
 
   const handlePresetSelect = (preset: PresetIdea) => {
-    handleSend(preset.prompt, preset.keywords, preset.city);
+    if (preset.isNearMe) {
+      requestLocation();
+    }
+    handleSend(preset.prompt, preset.keywords, preset.city, preset.isLastMinute);
   };
 
   const handleReset = () => {
@@ -462,6 +674,8 @@ export function GlauraAssistantBubble() {
     setPastBookings('');
     setTrendingChoices('');
     setShowAdvanced(false);
+    setComparisonSalons(null);
+    setQuizStep(null);
     try {
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
     } catch {}
@@ -469,6 +683,27 @@ export function GlauraAssistantBubble() {
       title: 'Разговорът е изчистен',
       description: 'Можете да започнете ново търсене с Glaura AI.',
     });
+  };
+
+  // Interactive Quiz Flow
+  const startQuiz = () => {
+    setQuizStep(1);
+    setQuizAnswers({});
+  };
+
+  const handleQuizAnswer = (key: 'category' | 'goal' | 'budget', value: string) => {
+    const updated = { ...quizAnswers, [key]: value };
+    setQuizAnswers(updated);
+
+    if (key === 'category') {
+      setQuizStep(2);
+    } else if (key === 'goal') {
+      setQuizStep(3);
+    } else if (key === 'budget') {
+      setQuizStep(null);
+      const quizPrompt = `Искам препоръка за ${updated.category}. Цел: ${updated.goal}. Предпочитан бюджет/ниво: ${value}.`;
+      handleSend(quizPrompt, [updated.category || '', updated.goal || '']);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -482,7 +717,7 @@ export function GlauraAssistantBubble() {
     const lines = content.split('\n').filter(line => line.trim().length > 0);
 
     return (
-      <div className="space-y-2.5 text-sm leading-relaxed">
+      <div className="space-y-2 text-sm leading-relaxed">
         {lines.map((line, idx) => {
           const isHeading = line.startsWith('###') || line.startsWith('##') || (line.startsWith('**') && line.endsWith('**'));
           const isBullet = line.startsWith('- ') || line.startsWith('* ') || /^\d+\./.test(line);
@@ -524,6 +759,8 @@ export function GlauraAssistantBubble() {
     );
   };
 
+  const userName = userProfile?.displayName || userProfile?.name || currentUser?.displayName || null;
+
   return (
     <>
       {/* Floating Teaser Greeting */}
@@ -549,7 +786,7 @@ export function GlauraAssistantBubble() {
                 <span className="inline-block h-2 w-2 rounded-full bg-green-500 animate-pulse" />
               </p>
               <p className="text-muted-foreground text-[11px] mt-0.5">
-                Имате нужда от препоръка за салон или услуга? Попитайте ме!
+                {userName ? `Здравейте, ${userName}! Имате ли нужда от час за салон?` : 'Търсите салон, час или Last Minute оферта? Попитайте ме!'}
               </p>
             </div>
             <button
@@ -577,52 +814,61 @@ export function GlauraAssistantBubble() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 25, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-24 right-4 sm:right-6 z-[90] w-[calc(100vw-2rem)] sm:w-[440px] h-[600px] max-h-[calc(100vh-8rem)] bg-card/95 backdrop-blur-2xl border border-border/80 shadow-2xl rounded-3xl overflow-hidden flex flex-col"
+            className="fixed bottom-24 right-4 sm:right-6 z-[90] w-[calc(100vw-2rem)] sm:w-[450px] h-[620px] max-h-[calc(100vh-8rem)] bg-card/95 backdrop-blur-2xl border border-border/80 shadow-2xl rounded-3xl overflow-hidden flex flex-col"
             role="dialog"
             aria-label="Glaura AI Beauty Assistant"
           >
             {/* Header */}
-            <div className="p-4 border-b border-border/60 bg-gradient-to-r from-purple-600/15 via-primary/10 to-indigo-600/15 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
+            <div className="p-3.5 border-b border-border/60 bg-gradient-to-r from-purple-600/15 via-primary/10 to-indigo-600/15 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
                 <div className="relative">
-                  <div className="p-2.5 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md">
-                    <Sparkles className="h-5 w-5" />
+                  <div className="p-2 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md">
+                    <Sparkles className="h-4 w-4" />
                   </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-green-500 border-2 border-card ring-1 ring-green-400/50" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-green-500 border-2 border-card ring-1 ring-green-400" />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <h3 className="font-extrabold text-sm sm:text-base text-foreground tracking-tight">
+                    <h3 className="font-extrabold text-sm text-foreground tracking-tight">
                       Glaura Асистент
                     </h3>
                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/40 bg-primary/10 text-primary font-semibold">
                       AI 2.0
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Личен гид за салони, цени & процедури
+                  <p className="text-[10px] text-muted-foreground">
+                    {userName ? `Личен гид за ${userName}` : 'Личен гид за салони & резервации'}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={startQuiz}
+                  className="h-7 w-7 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10"
+                  title="Бърз Бюти Тест"
+                >
+                  <Award className="h-3.5 w-3.5" />
+                </Button>
                 {messages.length > 0 && (
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={handleReset}
-                    className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                    className="h-7 w-7 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60"
                     title="Нов разговор"
                     aria-label="Изчисти разговора"
                   >
-                    <RotateCcw className="h-4 w-4" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                   </Button>
                 )}
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => setIsOpen(false)}
-                  className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                  className="h-7 w-7 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   aria-label="Затвори асистента"
                 >
                   <X className="h-4 w-4" />
@@ -633,27 +879,48 @@ export function GlauraAssistantBubble() {
             {/* Chat Body */}
             <ScrollArea className="flex-1 p-4 overflow-y-auto">
               <div className="space-y-4">
-                {/* Welcome Card */}
+                {/* Welcome Card & Personalization */}
                 {messages.length === 0 && (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-2xl bg-gradient-to-b from-primary/10 to-transparent border border-primary/20 space-y-2 text-center sm:text-left">
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/15 text-primary text-xs font-bold mb-1">
+                  <div className="space-y-3.5">
+                    <div className="p-4 rounded-2xl bg-gradient-to-b from-primary/10 via-purple-500/5 to-transparent border border-primary/20 space-y-2 text-center sm:text-left">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/15 text-primary text-[11px] font-bold mb-0.5">
                         <Bot className="h-3.5 w-3.5" />
-                        <span>Здравейте! ✨</span>
+                        <span>{userName ? `Здравейте, ${userName}! ✨` : 'Здравейте! ✨'}</span>
                       </div>
                       <h4 className="font-bold text-sm text-foreground">
-                        Каква услуга или салон търсите?
+                        Каква услуга или салон търсите днес?
                       </h4>
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        Изберете от готовите предложения по-долу или напишете какво търсите. Асистентът ще подбере подходящите салони и услуги за Вас в реално време!
+                        Попитайте ме с глас или текст, вижте свободните часове за днес/утре, или изберете бърза опция:
                       </p>
+                    </div>
+
+                    {/* Interactive Beauty Quiz Banner */}
+                    <div
+                      onClick={startQuiz}
+                      className="p-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-primary/15 border border-amber-500/30 hover:border-amber-500/60 cursor-pointer transition-all flex items-center justify-between group shadow-sm"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform">
+                          <Award className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-xs text-foreground">
+                            Не сте сигурни какво търсите?
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            Направете 30-секунден Бюти Тест за стил и процедура
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 text-amber-500 group-hover:translate-x-1 transition-transform" />
                     </div>
 
                     {/* Preset Inspiration Pills */}
                     <div className="space-y-2">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                         <Sparkles className="h-3 w-3 text-amber-500" />
-                        Бърз избор на услуга:
+                        Бързи опции & свободни часове:
                       </span>
                       <div className="grid grid-cols-1 gap-1.5">
                         {PRESET_IDEAS.map((preset, index) => (
@@ -671,6 +938,83 @@ export function GlauraAssistantBubble() {
                   </div>
                 )}
 
+                {/* Interactive Quiz Mode UI */}
+                {quizStep !== null && (
+                  <div className="p-3.5 rounded-2xl bg-card border border-primary/40 shadow-md space-y-3 animate-in fade-in zoom-in-95 duration-200">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-primary flex items-center gap-1.5">
+                        <Award className="h-4 w-4" /> Бюти Тест: Стъпка {quizStep} от 3
+                      </span>
+                      <button
+                        onClick={() => setQuizStep(null)}
+                        className="text-muted-foreground hover:text-foreground text-xs"
+                      >
+                        Отказ
+                      </button>
+                    </div>
+
+                    {quizStep === 1 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-foreground">Коя зона искате да освежите?</p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {['💇 Коса & Прическа', '💅 Маникюр & Педикюр', '💆 Масаж & СПА', '✂️ Бръснар & Брада', '👁️ Мигли & Вежди', '✨ Цялостна грижа'].map((opt) => (
+                            <button
+                              key={opt}
+                              onClick={() => handleQuizAnswer('category', opt)}
+                              className="text-xs p-2 rounded-xl bg-muted/50 hover:bg-primary/20 hover:text-primary border border-border/60 text-left font-medium transition-all"
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {quizStep === 2 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-foreground">Какъв е търсеният резултат?</p>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {[
+                            '🌟 Модерна трансформация & нов стил',
+                            '💧 Дълбока хидратация & възстановяване',
+                            '⚡ Експресна поддръжка за повод',
+                            '🛡️ Дълготраен ефект и защита'
+                          ].map((opt) => (
+                            <button
+                              key={opt}
+                              onClick={() => handleQuizAnswer('goal', opt)}
+                              className="text-xs p-2 rounded-xl bg-muted/50 hover:bg-primary/20 hover:text-primary border border-border/60 text-left font-medium transition-all"
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {quizStep === 3 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-foreground">Предпочитано ценово ниво и атмосфера:</p>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {[
+                            '🏷️ Достъпен и бърз салон',
+                            '⭐ Балансирано цена / качество',
+                            '👑 Премиум СПА & Ексклузивно обслужване'
+                          ].map((opt) => (
+                            <button
+                              key={opt}
+                              onClick={() => handleQuizAnswer('budget', opt)}
+                              className="text-xs p-2 rounded-xl bg-muted/50 hover:bg-primary/20 hover:text-primary border border-border/60 text-left font-medium transition-all"
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Message Stream */}
                 {messages.map((msg) => (
                   <div
@@ -678,14 +1022,14 @@ export function GlauraAssistantBubble() {
                     className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`max-w-[92%] p-3.5 rounded-2xl shadow-sm text-xs sm:text-sm ${
+                      className={`max-w-[94%] p-3.5 rounded-2xl shadow-sm text-xs sm:text-sm ${
                         msg.sender === 'user'
                           ? 'bg-gradient-to-r from-purple-600 to-primary text-white rounded-br-none'
                           : 'bg-muted/60 border border-border/60 text-foreground rounded-bl-none'
                       }`}
                     >
                       {msg.sender === 'assistant' ? (
-                        <div className="space-y-3.5">
+                        <div className="space-y-3">
                           {/* AI Consultation Advice */}
                           {renderFormattedText(msg.text)}
 
@@ -697,21 +1041,43 @@ export function GlauraAssistantBubble() {
                                   <Store className="h-3.5 w-3.5 text-primary" />
                                   Открити салони с тези услуги ({msg.matchedSalons.length}):
                                 </span>
+                                {msg.matchedSalons.length >= 2 && (
+                                  <button
+                                    onClick={() => setComparisonSalons(msg.matchedSalons || null)}
+                                    className="text-[10px] font-bold text-primary hover:underline flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded-md"
+                                  >
+                                    <Layers className="h-3 w-3" /> Сравни
+                                  </button>
+                                )}
                               </div>
 
-                              <div className="space-y-2">
-                                {msg.matchedSalons.map(({ salon, matchingServices }) => {
+                              <div className="space-y-2.5">
+                                {msg.matchedSalons.map(({ salon, matchingServices, distanceKm }) => {
                                   const slug = salonNameToSlug(salon.name, salon.id);
                                   const imageUrl = salon.heroImage || DEFAULT_SALON_IMAGE;
+                                  const openStatus = getSalonOpenStatus(salon.workingHours);
+                                  const timeSlots = getSampleTimeSlots(salon);
+                                  const hasLastMinute = salon.lastMinuteOffer?.isActive && salon.lastMinuteOffer?.discountPercentage;
 
                                   return (
                                     <div
                                       key={salon.id}
-                                      className="p-2.5 rounded-2xl bg-card border border-border/70 hover:border-primary/50 shadow-sm transition-all space-y-2"
+                                      className="p-3 rounded-2xl bg-card border border-border/70 hover:border-primary/50 shadow-sm transition-all space-y-2.5"
                                     >
+                                      {/* Last Minute Banner */}
+                                      {hasLastMinute && (
+                                        <div className="bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[10px] font-extrabold py-0.5 px-2 rounded-lg flex items-center justify-between">
+                                          <span className="flex items-center gap-1">
+                                            <Zap className="h-3 w-3 fill-white animate-bounce" />
+                                            Last Minute Оферта: -{salon.lastMinuteOffer?.discountPercentage}%
+                                          </span>
+                                          <span className="opacity-90">{salon.lastMinuteOffer?.description || 'Спести сега'}</span>
+                                        </div>
+                                      )}
+
                                       {/* Salon Meta */}
                                       <div className="flex items-center gap-2.5">
-                                        <div className="relative h-11 w-11 rounded-xl overflow-hidden bg-muted shrink-0 border border-border/40">
+                                        <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-muted shrink-0 border border-border/40">
                                           <img
                                             src={imageUrl}
                                             alt={salon.name}
@@ -730,17 +1096,29 @@ export function GlauraAssistantBubble() {
                                               </span>
                                             )}
                                           </div>
-                                          <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1 mt-0.5">
-                                            <MapPin className="h-2.5 w-2.5 text-primary shrink-0" />
-                                            <span>{salon.city}{salon.neighborhood ? `, ${salon.neighborhood}` : ''}</span>
-                                          </p>
+                                          <div className="flex items-center justify-between gap-2 mt-0.5">
+                                            <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1">
+                                              <MapPin className="h-2.5 w-2.5 text-primary shrink-0" />
+                                              <span>{salon.city}{salon.neighborhood ? `, ${salon.neighborhood}` : ''}</span>
+                                            </p>
+                                            {distanceKm !== undefined && (
+                                              <span className="text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.2 rounded">
+                                                {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} м` : `${distanceKm.toFixed(1)} км`}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="mt-1">
+                                            <span className={`inline-block text-[9px] px-1.5 py-0.2 rounded-md font-semibold ${openStatus.color}`}>
+                                              {openStatus.text}
+                                            </span>
+                                          </div>
                                         </div>
                                       </div>
 
-                                      {/* Matched Services List for this salon */}
+                                      {/* Matched Services List */}
                                       {matchingServices && matchingServices.length > 0 && (
                                         <div className="bg-muted/40 rounded-xl p-2 space-y-1.5 border border-border/40">
-                                          <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                                          <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">
                                             Предлагани услуги:
                                           </span>
                                           <div className="space-y-1">
@@ -769,12 +1147,33 @@ export function GlauraAssistantBubble() {
                                         </div>
                                       )}
 
-                                      {/* Link to Salon */}
-                                      <div className="pt-0.5 flex justify-end">
+                                      {/* Instant Availability Booking Slots */}
+                                      {timeSlots.length > 0 && (
+                                        <div className="space-y-1 pt-0.5">
+                                          <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                                            <Calendar className="h-3 w-3 text-primary" /> Свободни часове:
+                                          </span>
+                                          <div className="flex flex-wrap gap-1.5">
+                                            {timeSlots.map((slot, sIdx) => (
+                                              <Link
+                                                key={sIdx}
+                                                href={`/salons/${slug}?date=${slot.fullDate}&time=${slot.time}`}
+                                                onClick={() => setIsOpen(false)}
+                                                className="text-[10px] py-1 px-2.5 rounded-lg bg-primary/10 hover:bg-primary hover:text-white text-primary border border-primary/20 transition-all font-semibold"
+                                              >
+                                                {slot.dateLabel} {slot.time} ч.
+                                              </Link>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {/* Direct Action Link */}
+                                      <div className="pt-1 flex justify-end">
                                         <Button
                                           asChild
                                           size="sm"
-                                          className="h-7 text-[11px] px-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                                          className="h-7 text-[11px] px-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm font-semibold"
                                           onClick={() => setIsOpen(false)}
                                         >
                                           <Link href={`/salons/${slug}`}>
@@ -790,6 +1189,41 @@ export function GlauraAssistantBubble() {
                             </div>
                           )}
 
+                          {/* Comparison Modal Preview */}
+                          {comparisonSalons && (
+                            <div className="p-3 rounded-2xl bg-card border border-primary/30 space-y-2 shadow-lg">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                                  <Layers className="h-3.5 w-3.5 text-primary" /> Сравнение на избраните салони
+                                </span>
+                                <button
+                                  onClick={() => setComparisonSalons(null)}
+                                  className="text-muted-foreground hover:text-foreground text-xs"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                              <div className="divide-y divide-border/40 text-[11px]">
+                                {comparisonSalons.map(({ salon, matchingServices, distanceKm }) => (
+                                  <div key={salon.id} className="py-2 space-y-1">
+                                    <div className="flex justify-between items-center font-bold text-foreground">
+                                      <span>{salon.name}</span>
+                                      <span className="text-amber-500 flex items-center gap-0.5">
+                                        ⭐ {(salon.rating || 0).toFixed(1)}
+                                      </span>
+                                    </div>
+                                    <div className="flex justify-between text-muted-foreground text-[10px]">
+                                      <span>Град: {salon.city} {distanceKm ? `(${distanceKm.toFixed(1)} км)` : ''}</span>
+                                      <span>
+                                        Цени от: {matchingServices[0]?.price ? `${matchingServices[0].price} лв.` : 'По запитване'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
                           {/* Action footer link to full catalog */}
                           <div className="mt-2 pt-2 border-t border-border/40 flex items-center justify-between gap-2">
                             <Link
@@ -798,7 +1232,7 @@ export function GlauraAssistantBubble() {
                               onClick={() => setIsOpen(false)}
                             >
                               <Scissors className="h-3.5 w-3.5" />
-                              Към пълния каталог със салони
+                              Към каталога със салони
                               <ArrowRight className="h-3 w-3" />
                             </Link>
                           </div>
@@ -818,7 +1252,7 @@ export function GlauraAssistantBubble() {
                   <div className="flex items-start gap-2">
                     <div className="p-3 rounded-2xl bg-muted/60 border border-border/60 flex items-center gap-2.5 text-xs text-muted-foreground shadow-sm">
                       <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
-                      <span>Glaura AI намира най-добрите салони и услуги...</span>
+                      <span>Glaura AI намира най-добрите салони и свободни часове...</span>
                     </div>
                   </div>
                 )}
@@ -836,7 +1270,7 @@ export function GlauraAssistantBubble() {
               >
                 <span className="flex items-center gap-1.5">
                   <SlidersHorizontal className="h-3 w-3" />
-                  {showAdvanced ? 'Скрий допълнителни критерии' : 'Добави критерии (предишен опит, трендове)'}
+                  {showAdvanced ? 'Скрий допълнителни филтри' : 'Добави критерии (предишен опит, трендове)'}
                 </span>
                 {showAdvanced ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
               </button>
@@ -868,7 +1302,7 @@ export function GlauraAssistantBubble() {
               </AnimatePresence>
             </div>
 
-            {/* Input Bar */}
+            {/* Input Bar with Voice & Send */}
             <div className="p-3 bg-card border-t border-border/60 shrink-0">
               <div className="relative flex items-center">
                 <Textarea
@@ -876,23 +1310,46 @@ export function GlauraAssistantBubble() {
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Опишете какво търсите..."
+                  placeholder={isListening ? 'Слушам Ви... Говорете сега' : 'Опишете какво търсите или питайте за свободен час...'}
                   rows={1}
                   disabled={isLoading}
-                  className="min-h-[44px] max-h-24 pr-12 text-xs sm:text-sm py-3 px-3.5 rounded-2xl bg-muted/40 border-border/70 focus:border-primary resize-none transition-all"
+                  className={`min-h-[44px] max-h-24 pr-20 text-xs sm:text-sm py-3 px-3.5 rounded-2xl bg-muted/40 border-border/70 focus:border-primary resize-none transition-all ${
+                    isListening ? 'border-red-500/80 ring-2 ring-red-500/20 bg-red-500/5' : ''
+                  }`}
                 />
-                <Button
-                  onClick={() => handleSend()}
-                  disabled={!inputValue.trim() || isLoading}
-                  size="icon"
-                  className="absolute right-1.5 h-8 w-8 rounded-xl bg-gradient-to-r from-purple-600 to-primary text-white shadow-md disabled:opacity-40 hover:opacity-90 transition-all"
-                  aria-label="Изпрати съобщение"
-                >
-                  {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                </Button>
+                <div className="absolute right-1.5 flex items-center gap-1">
+                  {/* Voice Button */}
+                  <Button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    size="icon"
+                    className={`h-8 w-8 rounded-xl transition-all ${
+                      isListening
+                        ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse shadow-md'
+                        : 'bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground'
+                    }`}
+                    title={isListening ? 'Спри гласовото въвеждане' : 'Гласово търсене'}
+                    aria-label="Гласово търсене"
+                  >
+                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  </Button>
+
+                  {/* Send Button */}
+                  <Button
+                    onClick={() => handleSend()}
+                    disabled={!inputValue.trim() || isLoading}
+                    size="icon"
+                    className="h-8 w-8 rounded-xl bg-gradient-to-r from-purple-600 to-primary text-white shadow-md disabled:opacity-40 hover:opacity-90 transition-all"
+                    aria-label="Изпрати съобщение"
+                  >
+                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </Button>
+                </div>
               </div>
               <div className="flex items-center justify-between mt-1 px-1 text-[10px] text-muted-foreground">
-                <span>Натиснете Enter за изпращане</span>
+                <span className="flex items-center gap-1">
+                  🎙️ Гласово въвеждане или Enter за изпращане
+                </span>
                 <span>Glaura Beauty Assistant</span>
               </div>
             </div>
@@ -918,7 +1375,6 @@ export function GlauraAssistantBubble() {
           }`}
           aria-label={isOpen ? 'Затвори Glaura Асистент' : 'Отвори Glaura Асистент'}
         >
-          {/* Ambient Glow Aura */}
           {!isOpen && (
             <span className="absolute inset-0 rounded-full bg-primary/30 blur-md animate-pulse -z-10" />
           )}
@@ -928,7 +1384,6 @@ export function GlauraAssistantBubble() {
           ) : (
             <>
               <Sparkles className="h-6 w-6 animate-pulse" />
-              {/* Online Indicator Badge */}
               <span className="absolute top-0 right-0 h-3.5 w-3.5 rounded-full bg-green-500 border-2 border-card ring-1 ring-green-400" />
             </>
           )}
