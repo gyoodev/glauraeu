@@ -1229,27 +1229,27 @@ export function GlauraAssistantBubble() {
 
                                       {/* Matched Services List */}
                                       {matchingServices && matchingServices.length > 0 && (
-                                        <div className="bg-muted/40 rounded-xl p-2 space-y-1.5 border border-border/40">
+                                        <div className="bg-muted/40 rounded-xl p-2 space-y-1.5 border border-border/40 w-full min-w-0">
                                           <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">
                                             Предлагани услуги:
                                           </span>
-                                          <div className="space-y-1">
+                                          <div className="space-y-1 w-full min-w-0">
                                             {matchingServices.map(service => (
                                               <div
                                                 key={service.id || service.name}
-                                                className="flex items-center justify-between text-[11px] bg-background/80 px-2 py-1 rounded-lg border border-border/40"
+                                                className="flex items-center justify-between text-[11px] bg-background/80 px-2 py-1.5 rounded-lg border border-border/40 min-w-0 w-full"
                                               >
-                                                <span className="font-medium text-foreground truncate mr-1">
+                                                <span className="font-medium text-foreground truncate mr-1.5 flex-1 min-w-0">
                                                   ✨ {service.name}
                                                 </span>
-                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                                                   {service.duration > 0 && (
-                                                    <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                                                    <span className="text-[10px] text-muted-foreground flex items-center gap-0.5 whitespace-nowrap">
                                                       <Clock className="h-2.5 w-2.5" />
                                                       {service.duration} мин.
                                                     </span>
                                                   )}
-                                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-bold text-primary bg-primary/10 border-0">
+                                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-bold text-primary bg-primary/10 border-0 whitespace-nowrap">
                                                     {service.price} лв.
                                                   </Badge>
                                                 </div>
@@ -1261,17 +1261,17 @@ export function GlauraAssistantBubble() {
 
                                       {/* Instant Availability Booking Slots */}
                                       {timeSlots.length > 0 && (
-                                        <div className="space-y-1 pt-0.5">
+                                        <div className="space-y-1 pt-0.5 w-full min-w-0">
                                           <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
                                             <Calendar className="h-3 w-3 text-primary" /> Свободни часове:
                                           </span>
-                                          <div className="flex flex-wrap gap-1.5">
+                                          <div className="flex flex-wrap gap-1.5 w-full">
                                             {timeSlots.map((slot, sIdx) => (
                                               <Link
                                                 key={sIdx}
                                                 href={`/salons/${slug}?date=${slot.fullDate}&time=${slot.time}`}
                                                 onClick={() => setIsOpen(false)}
-                                                className="text-[10px] py-1 px-2.5 rounded-lg bg-primary/10 hover:bg-primary hover:text-white text-primary border border-primary/20 transition-all font-semibold"
+                                                className="text-[10px] py-1 px-2.5 rounded-lg bg-primary/10 hover:bg-primary hover:text-white text-primary border border-primary/20 transition-all font-semibold whitespace-nowrap"
                                               >
                                                 {slot.dateLabel} {slot.time} ч.
                                               </Link>
@@ -1281,11 +1281,11 @@ export function GlauraAssistantBubble() {
                                       )}
 
                                       {/* Direct Action Link */}
-                                      <div className="pt-1 flex justify-end">
+                                      <div className="pt-1 flex justify-end w-full">
                                         <Button
                                           asChild
                                           size="sm"
-                                          className="h-7 text-[11px] px-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm font-semibold"
+                                          className="h-7 text-[11px] px-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm font-semibold w-full sm:w-auto justify-center"
                                           onClick={() => setIsOpen(false)}
                                         >
                                           <Link href={`/salons/${slug}`}>
@@ -1303,7 +1303,7 @@ export function GlauraAssistantBubble() {
 
                           {/* Comparison Modal Preview */}
                           {comparisonSalons && (
-                            <div className="p-3 rounded-2xl bg-card border border-primary/30 space-y-2 shadow-lg">
+                            <div className="p-3 rounded-2xl bg-card border border-primary/30 space-y-2 shadow-lg w-full min-w-0">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                                   <Layers className="h-3.5 w-3.5 text-primary" /> Сравнение на избраните салони
@@ -1315,16 +1315,16 @@ export function GlauraAssistantBubble() {
                                   <X className="h-3 w-3" />
                                 </button>
                               </div>
-                              <div className="divide-y divide-border/40 text-[11px]">
+                              <div className="divide-y divide-border/40 text-[11px] w-full">
                                 {comparisonSalons.map(({ salon, matchingServices, distanceKm }) => (
-                                  <div key={salon.id} className="py-2 space-y-1">
+                                  <div key={salon.id} className="py-2 space-y-1 w-full">
                                     <div className="flex justify-between items-center font-bold text-foreground">
-                                      <span>{salon.name}</span>
-                                      <span className="text-amber-500 flex items-center gap-0.5">
+                                      <span className="truncate pr-1">{salon.name}</span>
+                                      <span className="text-amber-500 flex items-center gap-0.5 shrink-0">
                                         ⭐ {(salon.rating || 0).toFixed(1)}
                                       </span>
                                     </div>
-                                    <div className="flex justify-between text-muted-foreground text-[10px]">
+                                    <div className="flex justify-between text-muted-foreground text-[10px] flex-wrap gap-1">
                                       <span>Град: {salon.city} {distanceKm ? `(${distanceKm.toFixed(1)} км)` : ''}</span>
                                       <span>
                                         Цени от: {matchingServices[0]?.price ? `${matchingServices[0].price} лв.` : 'По запитване'}
@@ -1337,7 +1337,7 @@ export function GlauraAssistantBubble() {
                           )}
 
                           {/* Action footer link to full catalog */}
-                          <div className="mt-2 pt-2 border-t border-border/40 flex items-center justify-between gap-2">
+                          <div className="mt-2 pt-2 border-t border-border/40 flex items-center justify-between gap-2 w-full">
                             <Link
                               href="/salons"
                               className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
@@ -1350,7 +1350,7 @@ export function GlauraAssistantBubble() {
                           </div>
                         </div>
                       ) : (
-                        <p className="leading-relaxed whitespace-pre-wrap">{msg.text}</p>
+                        <p className="leading-relaxed whitespace-pre-wrap break-words">{msg.text}</p>
                       )}
                     </div>
                     <span className="text-[10px] text-muted-foreground px-1 mt-1">
@@ -1361,10 +1361,10 @@ export function GlauraAssistantBubble() {
 
                 {/* Loading indicator */}
                 {isLoading && (
-                  <div className="flex items-start gap-2">
-                    <div className="p-3 rounded-2xl bg-muted/60 border border-border/60 flex items-center gap-2.5 text-xs text-muted-foreground shadow-sm">
+                  <div className="flex items-start gap-2 w-full">
+                    <div className="p-3 rounded-2xl bg-muted/60 border border-border/60 flex items-center gap-2.5 text-xs text-muted-foreground shadow-sm w-full">
                       <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
-                      <span>Glaura AI намира най-добрите салони и свободни часове...</span>
+                      <span className="truncate">Glaura AI намира най-добрите салони и свободни часове...</span>
                     </div>
                   </div>
                 )}
@@ -1376,23 +1376,23 @@ export function GlauraAssistantBubble() {
                       initial={{ opacity: 0, y: 15, scale: 0.96 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 10, scale: 0.96 }}
-                      className="p-4 rounded-2xl bg-gradient-to-b from-amber-500/15 via-primary/10 to-card border border-amber-500/35 shadow-lg space-y-3"
+                      className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-b from-amber-500/15 via-primary/10 to-card border border-amber-500/35 shadow-lg space-y-3 w-full min-w-0 box-border"
                     >
                       {!ratingSubmitted ? (
                         <>
                           <div className="flex items-start justify-between gap-2">
-                            <div className="space-y-0.5">
+                            <div className="space-y-0.5 min-w-0">
                               <div className="flex items-center gap-1.5 text-xs font-extrabold text-foreground">
-                                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                                <span>Оценете Glaura AI Асистента</span>
+                                <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                                <span className="truncate">Оценете Glaura AI Асистента</span>
                               </div>
-                              <p className="text-[11px] text-muted-foreground">
+                              <p className="text-[11px] text-muted-foreground leading-tight">
                                 Доволни ли сте от препоръките? Вашата оценка ни помага да развиваме асистента!
                               </p>
                             </div>
                             <button
                               onClick={handleDismissRating}
-                              className="text-muted-foreground hover:text-foreground p-1"
+                              className="text-muted-foreground hover:text-foreground p-1 shrink-0"
                               aria-label="Затвори оценката"
                             >
                               <X className="h-3.5 w-3.5" />
@@ -1400,8 +1400,8 @@ export function GlauraAssistantBubble() {
                           </div>
 
                           {/* 5 Star Selection */}
-                          <div className="flex flex-col items-center justify-center py-1 space-y-1.5">
-                            <div className="flex items-center gap-2">
+                          <div className="flex flex-col items-center justify-center py-1 space-y-1.5 w-full">
+                            <div className="flex items-center gap-1.5 sm:gap-2 justify-center flex-wrap">
                               {[1, 2, 3, 4, 5].map((star) => (
                                 <button
                                   key={star}
@@ -1413,7 +1413,7 @@ export function GlauraAssistantBubble() {
                                   aria-label={`${star} звезди`}
                                 >
                                   <Star
-                                    className={`h-7 w-7 transition-colors ${
+                                    className={`h-6 w-6 sm:h-7 sm:w-7 transition-colors ${
                                       star <= (ratingHover || ratingValue)
                                         ? 'text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]'
                                         : 'text-muted-foreground/40 hover:text-amber-300'
@@ -1423,7 +1423,7 @@ export function GlauraAssistantBubble() {
                               ))}
                             </div>
                             {(ratingHover > 0 || ratingValue > 0) && (
-                              <span className="text-[11px] font-bold text-amber-500 animate-in fade-in duration-200">
+                              <span className="text-[11px] font-bold text-amber-500 animate-in fade-in duration-200 text-center">
                                 {RATING_DESCRIPTIONS[ratingHover || ratingValue]}
                               </span>
                             )}

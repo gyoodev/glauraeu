@@ -229,13 +229,17 @@ service cloud.firestore {
     }
 
     // Site-wide alerts
-
     match /siteAlerts/{alertId} {
-
       allow read: if true;
-
       allow write, update, delete: if isAdmin();
+    }
 
+    // Assistant Feedback & Reviews collection
+    match /assistantFeedback/{feedbackId} {
+      // Allow anyone (authenticated or guest/unauthenticated) to create feedback/review
+      allow create: if true;
+      // Admins can read, list, update, and delete assistant feedback
+      allow read, list, update, delete: if isAdmin();
     }
 
   }

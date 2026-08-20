@@ -15,6 +15,7 @@ import {
   serverTimestamp,
   doc,
   getDoc,
+  deleteDoc,
   type FieldValue,
   arrayRemove,
   arrayUnion,
@@ -341,6 +342,17 @@ export async function getNewsletterSubscriptionStatus(email: string): Promise<bo
   }
 }
 
+export interface AssistantFeedbackItem {
+  id: string;
+  rating: number;
+  tags?: string[];
+  comment?: string;
+  userId?: string;
+  userName?: string;
+  userEmail?: string;
+  createdAt?: any;
+}
+
 export async function submitAssistantFeedback(feedback: {
   rating: number;
   tags?: string[];
@@ -353,14 +365,59 @@ export async function submitAssistantFeedback(feedback: {
     return { success: false, message: 'Firestore не е инициализиран.' };
   }
   try {
-    await addDoc(collection(firestoreInstance, 'assistantFeedback'), {
-      ...feedback,
+    const cleanData: Record<string, any> = {
+      rating: Number(feedback.rating) || 5,
       createdAt: serverTimestamp(),
-    });
+    };
+
+    if (Array.isArray(feedback.tags) && feedback.tags.length > 0) {
+      cleanData.tags = feedback.tags;
+    }
+    if (feedback.comment && feedback.comment.trim()) {
+      cleanData.comment = feedback.comment.trim();
+    }
+    if (feedback.userId) {
+      cleanData.userId = feedback.userId;
+    }
+    if (feedback.userName) {
+      cleanData.userName = feedback.userName;
+    }
+    if (feedback.userEmail) {
+      cleanData.userEmail = feedback.userEmail;
+    }
+
+    await addDoc(collection(firestoreInstance, 'assistantFeedback'), cleanData);
     return { success: true, message: 'Благодарим за Вашата оценка!' };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error submitting assistant feedback:", error);
-    return { success: false, message: 'Грешка при записване на обратната връзка.' };
+    return { success: false, message: error?.message || 'Грешка при записване на обратната връзка.' };
+  }
+}
+
+export async function getAssistantFeedbacks(): Promise<AssistantFeedbackItem[]> {
+  if (!firestoreInstance || !isFirebaseConfigured || typeof window === 'undefined') return [];
+  try {
+    const feedbackRef = collection(firestoreInstance, 'assistantFeedback');
+    const q = query(feedbackRef, orderBy('createdAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+    })) as AssistantFeedbackItem[];
+  } catch (error) {
+    console.error("Error loading assistant feedbacks:", error);
+    return [];
+  }
+}
+
+export async function deleteAssistantFeedback(feedbackId: string): Promise<boolean> {
+  if (!firestoreInstance || !isFirebaseConfigured || typeof window === 'undefined') return false;
+  try {
+    await deleteDoc(doc(firestoreInstance, 'assistantFeedback', feedbackId));
+    return true;
+  } catch (error) {
+    console.error("Error deleting assistant feedback:", error);
+    return false;
   }
 }
 

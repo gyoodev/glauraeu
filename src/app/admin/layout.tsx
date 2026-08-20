@@ -48,6 +48,7 @@ const navItems: NavItem[] = [
   { href: '/admin/business', label: 'Бизнеси', icon: Briefcase },
   { href: '/admin/bookings', label: 'Резервации', icon: CalendarCheck },
   { href: '/admin/reviews', label: 'Отзиви', icon: MessageSquareText },
+  { href: '/admin/assistant', label: 'AI Асистент', icon: AppIcon },
   { href: '/admin/promotions', label: 'Промоции', icon: Gift },
   { href: '/admin/site-alerts', label: 'Системни съобщения', icon: Megaphone },
   { href: '/admin/contacts', label: 'Запитвания', icon: Mail },
