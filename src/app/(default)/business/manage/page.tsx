@@ -250,25 +250,71 @@ export default function BusinessManagePage() {
 
       <div className="container mx-auto max-w-7xl space-y-8">
         {!isFetchingBusinesses && userBusinesses.length === 0 ? (
-          <div className="text-center py-20 bg-card/85 backdrop-blur-xl rounded-3xl border border-dashed border-border/80 p-8 sm:p-12 space-y-6 max-w-2xl mx-auto shadow-xl">
-            <div className="mx-auto w-20 h-20 rounded-3xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
-              <Store className="h-10 w-10" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
-                Все още нямате регистрирани салони
-              </h2>
-              <p className="text-sm sm:text-base text-muted-foreground max-w-md mx-auto">
-                Започнете да приемате онлайн резервации и да развивате бизнеса си в Glaura още днес.
+          <Card className="rounded-3xl border border-primary/20 bg-card/90 backdrop-blur-xl shadow-2xl overflow-hidden max-w-2xl mx-auto my-8 sm:my-12">
+            <CardHeader className="text-center p-8 sm:p-12 pb-6 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent border-b border-border/40">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/25 text-primary text-xs font-bold shadow-sm mx-auto mb-4">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Започнете с Glaura Партньорство</span>
+              </div>
+              
+              <div className="mx-auto w-20 h-20 rounded-3xl bg-gradient-to-tr from-primary to-indigo-600 flex items-center justify-center text-white shadow-xl shadow-primary/25 mb-4 transform hover:scale-105 transition-transform duration-300">
+                <Store className="h-10 w-10" />
+              </div>
+
+              <CardTitle className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+                Все още нямате регистриран бизнес
+              </CardTitle>
+              <CardDescription className="text-sm sm:text-base text-muted-foreground max-w-md mx-auto leading-relaxed mt-2">
+                Регистрирайте Вашия първи салон, за да приемате онлайн резервации, да управлявате графика си и да развивате клиентската си база.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="p-6 sm:p-8 space-y-6">
+              {/* Value Propositions / Key Benefits */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/40 text-center space-y-1">
+                  <div className="font-bold text-xs sm:text-sm text-foreground flex items-center justify-center gap-1.5">
+                    <Zap className="h-4 w-4 text-primary shrink-0" />
+                    <span>24/7 Резервации</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Клиентите записват час по всяко време</p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/40 text-center space-y-1">
+                  <div className="font-bold text-xs sm:text-sm text-foreground flex items-center justify-center gap-1.5">
+                    <Users className="h-4 w-4 text-purple-500 shrink-0" />
+                    <span>Клиенти & График</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Автоматични напомняния и календар</p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/40 text-center space-y-1">
+                  <div className="font-bold text-xs sm:text-sm text-foreground flex items-center justify-center gap-1.5">
+                    <TrendingUp className="h-4 w-4 text-emerald-500 shrink-0" />
+                    <span>AI Препоръки</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Показване пред целеви клиенти</p>
+                </div>
+              </div>
+            </CardContent>
+
+            <CardFooter className="p-6 sm:p-8 pt-0 flex flex-col items-center justify-center space-y-3">
+              <Button
+                asChild
+                size="lg"
+                className="w-full sm:w-auto h-12 sm:h-13 px-8 rounded-2xl bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-600/90 text-primary-foreground font-extrabold text-sm sm:text-base shadow-xl shadow-primary/25 transition-all hover:scale-[1.02] flex items-center justify-center gap-2"
+              >
+                <Link href="/business/create" className="flex items-center justify-center gap-2 w-full">
+                  <PlusCircle className="h-5 w-5 shrink-0" />
+                  <span>Създай Първия си Салон</span>
+                  <ArrowRight className="h-4 w-4 shrink-0 ml-1" />
+                </Link>
+              </Button>
+              <p className="text-xs text-muted-foreground text-center">
+                Процесът отнема по-малко от 3 минути.
               </p>
-            </div>
-            <Button asChild size="lg" className="rounded-2xl font-bold text-base px-8 py-6 shadow-xl shadow-primary/20 hover:shadow-primary/35 transition-all">
-              <Link href="/business/create">
-                <PlusCircle className="mr-2 h-5 w-5" />
-                Създай Първия си Салон
-              </Link>
-            </Button>
-          </div>
+            </CardFooter>
+          </Card>
         ) : (
           <>
             {/* Top Welcome Header */}
