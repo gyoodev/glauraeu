@@ -212,33 +212,33 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
     <Card className="shadow-2xl rounded-3xl max-w-3xl mx-auto border border-border/70 bg-card/85 backdrop-blur-xl overflow-hidden">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <CardHeader className="border-b border-border/40 p-6 md:p-8 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent">
-            <div className="flex items-center space-x-4">
-              <Avatar className="h-16 w-16 md:h-20 md:w-20 border-2 border-primary/40 ring-4 ring-primary/10 shadow-md">
+          <CardHeader className="border-b border-border/40 p-4 sm:p-6 md:p-8 bg-gradient-to-b from-primary/10 via-primary/5 to-transparent">
+            <div className="flex items-center space-x-3 sm:space-x-4">
+              <Avatar className="h-14 w-14 sm:h-16 sm:w-16 md:h-20 md:w-20 border-2 border-primary/40 ring-4 ring-primary/10 shadow-md shrink-0">
                 <AvatarImage src={userProfile.profilePhotoUrl} alt={userProfile.name || 'User Avatar'} data-ai-hint="person avatar" />
-                <AvatarFallback className="bg-primary/10 text-primary font-bold text-xl md:text-2xl">
-                  {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : <UserCircle2 className="h-10 w-10"/>}
+                <AvatarFallback className="bg-primary/10 text-primary font-bold text-lg sm:text-xl md:text-2xl">
+                  {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : <UserCircle2 className="h-8 w-8 sm:h-10 sm:w-10"/>}
                 </AvatarFallback>
               </Avatar>
-              <div>
-                <CardTitle className="text-xl md:text-2xl font-extrabold tracking-tight text-foreground">
+              <div className="min-w-0">
+                <CardTitle className="text-lg sm:text-xl md:text-2xl font-extrabold tracking-tight text-foreground truncate">
                   Редактиране на Профила
                 </CardTitle>
-                <CardDescription className="text-sm text-muted-foreground mt-0.5">
+                <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5 line-clamp-2">
                   Управлявайте Вашите лични данни, настройки и предпочитания за търсене.
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
 
-          <CardContent className="p-6 md:p-8 space-y-8">
+          <CardContent className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8">
             {/* Section: Personal Info */}
             <div className="space-y-4">
-                <h3 className="text-base font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
-                    <UserCircle2 className="h-5 w-5 text-primary" />
+                <h3 className="text-sm sm:text-base font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+                    <UserCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
                     Лична информация
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                     <FormField
                     control={form.control}
                     name="name"
@@ -246,7 +246,7 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                         <FormItem className="sm:col-span-2">
                         <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Вашите имена</FormLabel>
                         <FormControl>
-                            <Input placeholder="Вашето пълно име" {...field} className="rounded-xl h-11 text-sm bg-muted/30 border-border/70 focus:border-primary"/>
+                            <Input placeholder="Вашето пълно име" {...field} className="rounded-xl h-10 sm:h-11 text-xs sm:text-sm bg-muted/30 border-border/70 focus:border-primary"/>
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -259,9 +259,9 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                         <FormItem>
                         <FormLabel className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Имейл адрес</FormLabel>
                         <FormControl>
-                            <Input type="email" placeholder="vashiat.email@example.com" {...field} readOnly disabled className="rounded-xl h-11 text-sm bg-muted/50 cursor-not-allowed border-border/70"/>
+                            <Input type="email" placeholder="vashiat.email@example.com" {...field} readOnly disabled className="rounded-xl h-10 sm:h-11 text-xs sm:text-sm bg-muted/50 cursor-not-allowed border-border/70"/>
                         </FormControl>
-                        <FormDescription className="text-[11px]">Имейлът е свързан с Вашия акаунт.</FormDescription>
+                        <FormDescription className="text-[10px] sm:text-[11px]">Имейлът е свързан с Вашия акаунт.</FormDescription>
                         <FormMessage />
                         </FormItem>
                     )}
@@ -278,7 +278,7 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                             <Input
                               type="tel"
                               placeholder="+359..."
-                              className="rounded-xl h-11 text-sm bg-muted/30 border-border/70 focus:border-primary"
+                              className="rounded-xl h-10 sm:h-11 text-xs sm:text-sm bg-muted/30 border-border/70 focus:border-primary"
                               {...field}
                               onChange={(e) => {
                                 const prefix = '+359';
@@ -293,7 +293,7 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                               }}
                             />
                           </FormControl>
-                          <FormDescription className="text-[11px]">Формат: +359xxxxxxxxx (9 цифри)</FormDescription>
+                          <FormDescription className="text-[10px] sm:text-[11px]">Формат: +359xxxxxxxxx (9 цифри)</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -301,15 +301,15 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                 </div>
 
                 {/* Password & Security */}
-                <div className="pt-2 flex flex-wrap items-center gap-3">
+                <div className="pt-2 flex flex-wrap items-center gap-2.5 sm:gap-3">
                     <Popover open={isPasswordPopoverOpen} onOpenChange={setIsPasswordPopoverOpen}>
                         <PopoverTrigger asChild>
-                            <Button variant="outline" type="button" className="rounded-xl border-border/70 hover:bg-muted/50 font-semibold text-xs py-2 px-4 shadow-sm">
+                            <Button variant="outline" type="button" className="w-full sm:w-auto rounded-xl border-border/70 hover:bg-muted/50 font-semibold text-xs py-2 px-4 shadow-sm">
                               <KeyRound className="mr-2 h-4 w-4 text-primary" />
                               Смяна на парола
                             </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-80 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl p-5">
+                        <PopoverContent className="w-[calc(100vw-2.5rem)] sm:w-80 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl p-4 sm:p-5" align="start">
                             <div className="space-y-4">
                               <div className="space-y-1">
                                   <h4 className="font-bold text-sm leading-none flex items-center gap-2 text-foreground">
@@ -375,8 +375,8 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
 
             {/* Section: Preferences */}
             <div className="border-t border-border/40 pt-6 space-y-6">
-                <h3 className="text-base font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-primary" />
+                <h3 className="text-sm sm:text-base font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
                     Предпочитания & Търсене
                 </h3>
                 
@@ -391,14 +391,16 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                           </FormLabel>
                           <Popover open={servicePopoverOpen} onOpenChange={setServicePopoverOpen}>
                               <PopoverTrigger asChild>
-                              <Button variant="outline" role="combobox" aria-expanded={servicePopoverOpen} className="w-full justify-between rounded-xl h-11 text-sm bg-muted/30 border-border/70 font-normal">
-                                  {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? 'а': 'и'} услуг${field.value.length === 1 ? 'а': 'и'}` : "Изберете предпочитани услуги..."}
+                              <Button variant="outline" role="combobox" aria-expanded={servicePopoverOpen} className="w-full justify-between rounded-xl h-10 sm:h-11 text-xs sm:text-sm bg-muted/30 border-border/70 font-normal">
+                                  <span className="truncate">
+                                    {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? 'а': 'и'} услуг${field.value.length === 1 ? 'а': 'и'}` : "Изберете предпочитани услуги..."}
+                                  </span>
                                   <Sparkles className="ml-2 h-4 w-4 shrink-0 opacity-50 text-primary" />
                               </Button>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl" align="start">
+                              <PopoverContent className="w-[calc(100vw-2.5rem)] sm:w-[--radix-popover-trigger-width] max-w-md p-0 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl" align="start">
                               <Command className="rounded-2xl">
-                                  <CommandInput placeholder="Търсене на услуги..." className="text-sm" />
+                                  <CommandInput placeholder="Търсене на услуги..." className="text-xs sm:text-sm" />
                                   <CommandList>
                                   <CommandEmpty>Няма намерени услуги.</CommandEmpty>
                                   <CommandGroup>
@@ -416,7 +418,7 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                                               form.setValue('favoriteServices', [...currentServices, service.name], { shouldDirty: true, shouldValidate: true });
                                               }
                                           }}
-                                          className="rounded-lg cursor-pointer"
+                                          className="rounded-lg cursor-pointer text-xs sm:text-sm"
                                           >
                                           <Checkbox checked={isSelected} className="mr-2 rounded-md" />
                                           {service.name}
@@ -429,9 +431,9 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                               </PopoverContent>
                           </Popover>
                           {field.value && field.value.length > 0 && (
-                            <div className="flex flex-wrap gap-2 pt-2">
+                            <div className="flex flex-wrap gap-1.5 pt-1">
                                 {field.value?.map(serviceName => (
-                                <Badge key={serviceName} variant="secondary" className="flex items-center text-xs py-1 px-3 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all">
+                                <Badge key={serviceName} variant="secondary" className="flex items-center text-[11px] sm:text-xs py-0.5 px-2.5 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all">
                                     {serviceName}
                                     <button
                                     type="button"
@@ -452,7 +454,7 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                       )}
                       />
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                         <FormField
                         control={form.control}
                         name="priceRange"
@@ -463,15 +465,15 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                             </FormLabel>
                             <Select onValueChange={field.onChange} value={field.value || ANY_PRICE_FORM_VALUE}>
                                 <FormControl>
-                                    <SelectTrigger className="rounded-xl h-11 text-sm bg-muted/30 border-border/70">
+                                    <SelectTrigger className="rounded-xl h-10 sm:h-11 text-xs sm:text-sm bg-muted/30 border-border/70">
                                     <SelectValue placeholder="Изберете ценови клас" />
                                     </SelectTrigger>
                                 </FormControl>
                                 <SelectContent className="rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl">
-                                    <SelectItem value={ANY_PRICE_FORM_VALUE} className="rounded-lg">Всички категории</SelectItem>
-                                    <SelectItem value="cheap" className="rounded-lg">Бюджетно (€)</SelectItem>
-                                    <SelectItem value="moderate" className="rounded-lg">Умерено (€€)</SelectItem>
-                                    <SelectItem value="expensive" className="rounded-lg">Премиум (€€€)</SelectItem>
+                                    <SelectItem value={ANY_PRICE_FORM_VALUE} className="rounded-lg text-xs sm:text-sm">Всички категории</SelectItem>
+                                    <SelectItem value="cheap" className="rounded-lg text-xs sm:text-sm">Бюджетно (€)</SelectItem>
+                                    <SelectItem value="moderate" className="rounded-lg text-xs sm:text-sm">Умерено (€€)</SelectItem>
+                                    <SelectItem value="expensive" className="rounded-lg text-xs sm:text-sm">Премиум (€€€)</SelectItem>
                                 </SelectContent>
                             </Select>
                             <FormMessage />
@@ -489,14 +491,16 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                             </FormLabel>
                             <Popover open={locationPopoverOpen} onOpenChange={setLocationPopoverOpen}>
                                 <PopoverTrigger asChild>
-                                <Button variant="outline" role="combobox" aria-expanded={locationPopoverOpen} className="w-full justify-between rounded-xl h-11 text-sm bg-muted/30 border-border/70 font-normal">
-                                    {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? '' : 'и'} град${field.value.length === 1 ? '' : 'а'}` : "Изберете градове..."}
+                                <Button variant="outline" role="combobox" aria-expanded={locationPopoverOpen} className="w-full justify-between rounded-xl h-10 sm:h-11 text-xs sm:text-sm bg-muted/30 border-border/70 font-normal">
+                                    <span className="truncate">
+                                      {field.value?.length ? `${field.value.length} избран${field.value.length === 1 ? '' : 'и'} град${field.value.length === 1 ? '' : 'а'}` : "Изберете градове..."}
+                                    </span>
                                     <MapPin className="ml-2 h-4 w-4 shrink-0 opacity-50 text-primary" />
                                 </Button>
                                 </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl" align="start">
+                                <PopoverContent className="w-[calc(100vw-2.5rem)] sm:w-[--radix-popover-trigger-width] max-w-md p-0 rounded-2xl border-border/70 bg-popover/95 backdrop-blur-xl shadow-2xl" align="start">
                                 <Command className="rounded-2xl">
-                                    <CommandInput placeholder="Търсене на градове..." className="text-sm" />
+                                    <CommandInput placeholder="Търсене на градове..." className="text-xs sm:text-sm" />
                                     <CommandList>
                                     <CommandEmpty>Няма намерени градове.</CommandEmpty>
                                     <CommandGroup>
@@ -514,7 +518,7 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                                                 form.setValue('preferredLocations', [...currentCities, city], { shouldDirty: true, shouldValidate: true });
                                                 }
                                             }}
-                                            className="rounded-lg cursor-pointer"
+                                            className="rounded-lg cursor-pointer text-xs sm:text-sm"
                                             >
                                             <Checkbox checked={isSelected} className="mr-2 rounded-md" />
                                             {city}
@@ -527,9 +531,9 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
                                 </PopoverContent>
                             </Popover>
                             {field.value && field.value.length > 0 && (
-                              <div className="flex flex-wrap gap-2 pt-2">
+                              <div className="flex flex-wrap gap-1.5 pt-1">
                                   {field.value?.map(cityName => (
-                                  <Badge key={cityName} variant="secondary" className="flex items-center text-xs py-1 px-3 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all">
+                                  <Badge key={cityName} variant="secondary" className="flex items-center text-[11px] sm:text-xs py-0.5 px-2.5 rounded-full bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 transition-all">
                                       {cityName}
                                       <button
                                       type="button"
@@ -554,8 +558,8 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
             </div>
           </CardContent>
 
-          <CardFooter className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between border-t border-border/40 p-6 md:p-8 bg-muted/20 gap-4">
-            <Button type="submit" size="lg" className="w-full sm:w-auto text-sm py-5 px-8 rounded-xl font-bold shadow-md hover:shadow-lg transition-all" disabled={form.formState.isSubmitting}>
+          <CardFooter className="flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-between border-t border-border/40 p-4 sm:p-6 md:p-8 bg-muted/20 gap-3 sm:gap-4">
+            <Button type="submit" size="lg" className="w-full sm:w-auto text-xs sm:text-sm py-3 sm:py-5 px-6 sm:px-8 rounded-2xl font-bold shadow-md hover:shadow-lg transition-all order-1 sm:order-none" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Запазване...
@@ -569,21 +573,21 @@ export function UserProfileForm({ userProfile, newsletterSubscriptionStatus, onN
 
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="ghost" type="button" className="w-full sm:w-auto text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl font-semibold" disabled={userProfile.deactivationRequested}>
-                  <UserX className="mr-2 h-4 w-4" />
-                  {userProfile.deactivationRequested ? 'Заявката за деактивиране е изпратена' : 'Заявка за деактивиране на акаунт'}
+                <Button variant="ghost" type="button" className="w-full sm:w-auto text-[11px] sm:text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl font-semibold order-2 sm:order-none" disabled={userProfile.deactivationRequested}>
+                  <UserX className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                  {userProfile.deactivationRequested ? 'Заявката за деактивиране е изпратена' : 'Заявка за деактивиране'}
                 </Button>
               </AlertDialogTrigger>
-              <AlertDialogContent className="rounded-3xl border-border/70 bg-card/95 backdrop-blur-xl shadow-2xl p-6 md:p-8">
+              <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg rounded-3xl border-border/70 bg-card/95 backdrop-blur-xl shadow-2xl p-5 sm:p-6 md:p-8">
                 <AlertDialogHeader>
-                  <AlertDialogTitle className="text-xl font-extrabold text-foreground">Сигурни ли сте, че искате деактивиране?</AlertDialogTitle>
-                  <AlertDialogDescription className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                  <AlertDialogTitle className="text-lg sm:text-xl font-extrabold text-foreground">Сигурни ли сте, че искате деактивиране?</AlertDialogTitle>
+                  <AlertDialogDescription className="text-xs sm:text-sm text-muted-foreground mt-2 leading-relaxed">
                     Това действие ще изпрати заявка до администратор за деактивиране на Вашия профил. След одобрение, всички лични данни и настройки ще бъдат премахнати.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter className="mt-6 gap-3">
-                  <AlertDialogCancel className="rounded-xl">Отказ</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDeactivationRequest} disabled={isRequestingDeactivation} className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">
+                <AlertDialogFooter className="mt-6 gap-2 sm:gap-3 flex-col sm:flex-row">
+                  <AlertDialogCancel className="rounded-xl w-full sm:w-auto">Отказ</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeactivationRequest} disabled={isRequestingDeactivation} className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold w-full sm:w-auto">
                     {isRequestingDeactivation && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Потвърди заявката
                   </AlertDialogAction>
