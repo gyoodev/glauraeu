@@ -14,7 +14,7 @@ export default async () => {
     const data = await response.json();
 
     if (data.success) {
-      console.log(`Cleanup scheduler: Success — Salons cleaned: ${data.stats.salonsCleaned}, Users reverted to previous role: ${data.stats.usersCleaned}`);
+      console.log(`Cleanup scheduler: Success — Salons promotions cleaned: ${data.stats?.salonsCleaned ?? 0}, Last-minute offers cleaned: ${data.stats?.lastMinuteCleaned ?? 0}, Users reverted: ${data.stats?.usersCleaned ?? 0}, User salons updated: ${data.stats?.userSalonsCleaned ?? 0}`);
     } else {
       console.error("Cleanup scheduler: API returned failure:", data.message);
     }

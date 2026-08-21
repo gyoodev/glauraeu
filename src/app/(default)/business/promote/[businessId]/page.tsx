@@ -318,45 +318,45 @@ export default function PromoteBusinessPage() {
                 <p className="text-muted-foreground text-sm">Изберете най-подходящия период за промотиране на Вашия салон на първа страница.</p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
-                {promotionPackages.map((pkg) => {
-                  const IconComp = pkg.icon;
-                  const isGold = pkg.id === '30days';
-                  return (
-                    <Card key={pkg.id} className={`flex flex-col rounded-3xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-xl bg-card/85 backdrop-blur-md relative ${isGold ? 'border-2 border-amber-500/50 shadow-lg shadow-amber-500/10' : 'border border-border/70'}`}>
-                      {pkg.badge && (
-                        <Badge className={`absolute top-4 right-4 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm ${isGold ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-cyan-500 text-white hover:bg-cyan-600'}`}>
-                          {pkg.badge}
-                        </Badge>
-                      )}
+              {paypalClientId ? (
+                <PayPalScriptProvider options={{ "clientId": paypalClientId, currency: PAYPAL_CURRENCY, intent: 'capture' }}>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+                    {promotionPackages.map((pkg) => {
+                      const IconComp = pkg.icon;
+                      const isGold = pkg.id === '30days';
+                      return (
+                        <Card key={pkg.id} className={`flex flex-col rounded-3xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-xl bg-card/85 backdrop-blur-md relative ${isGold ? 'border-2 border-amber-500/50 shadow-lg shadow-amber-500/10' : 'border border-border/70'}`}>
+                          {pkg.badge && (
+                            <Badge className={`absolute top-4 right-4 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm ${isGold ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-cyan-500 text-white hover:bg-cyan-600'}`}>
+                              {pkg.badge}
+                            </Badge>
+                          )}
 
-                      <CardHeader className="p-6 pb-4">
-                        <div className={`p-3 rounded-2xl w-fit mb-3 ${isGold ? 'bg-amber-500/10 text-amber-500' : pkg.id === '90days' ? 'bg-cyan-500/10 text-cyan-500' : 'bg-muted text-muted-foreground'}`}>
-                          <IconComp className="h-6 w-6" />
-                        </div>
-                        <CardTitle className="text-xl font-bold">{pkg.name}</CardTitle>
-                        <CardDescription className="text-xs text-muted-foreground mt-1 min-h-[32px]">{pkg.description}</CardDescription>
-                      </CardHeader>
+                          <CardHeader className="p-6 pb-4">
+                            <div className={`p-3 rounded-2xl w-fit mb-3 ${isGold ? 'bg-amber-500/10 text-amber-500' : pkg.id === '90days' ? 'bg-cyan-500/10 text-cyan-500' : 'bg-muted text-muted-foreground'}`}>
+                              <IconComp className="h-6 w-6" />
+                            </div>
+                            <CardTitle className="text-xl font-bold">{pkg.name}</CardTitle>
+                            <CardDescription className="text-xs text-muted-foreground mt-1 min-h-[32px]">{pkg.description}</CardDescription>
+                          </CardHeader>
 
-                      <CardContent className="p-6 pt-0 flex-grow space-y-4">
-                        <div className="p-4 rounded-2xl bg-muted/40 border border-border/40 text-center">
-                          <p className="text-3xl font-black tracking-tight text-foreground">{pkg.price.toFixed(2)} €</p>
-                          <p className="text-xs font-semibold text-muted-foreground mt-0.5">Период: {pkg.durationDays} дни</p>
-                        </div>
+                          <CardContent className="p-6 pt-0 flex-grow space-y-4">
+                            <div className="p-4 rounded-2xl bg-muted/40 border border-border/40 text-center">
+                              <p className="text-3xl font-black tracking-tight text-foreground">{pkg.price.toFixed(2)} €</p>
+                              <p className="text-xs font-semibold text-muted-foreground mt-0.5">Период: {pkg.durationDays} дни</p>
+                            </div>
 
-                        <ul className="space-y-2 text-xs">
-                          {pkg.features.map((feat, idx) => (
-                            <li key={idx} className="flex items-center gap-2 text-foreground/90 font-medium">
-                              <CheckCircle className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                              <span>{feat}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
+                            <ul className="space-y-2 text-xs">
+                              {pkg.features.map((feat, idx) => (
+                                <li key={idx} className="flex items-center gap-2 text-foreground/90 font-medium">
+                                  <CheckCircle className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                  <span>{feat}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
 
-                      <CardFooter className="p-6 pt-0 flex-col items-stretch">
-                        {paypalClientId ? (
-                          <PayPalScriptProvider options={{ "clientId": paypalClientId, currency: PAYPAL_CURRENCY, intent: 'capture' }}>
+                          <CardFooter className="p-6 pt-0 flex-col items-stretch">
                             <PayPalButtons
                               key={`paypal_${pkg.id}`}
                               style={{ layout: "vertical", label: "pay", height: 42 }}
@@ -461,15 +461,15 @@ export default function PromoteBusinessPage() {
                                 setIsProcessing(null);
                               }}
                             />
-                          </PayPalScriptProvider>
-                        ) : (
-                          <p className="text-xs text-muted-foreground text-center">PayPal не е конфигуриран.</p>
-                        )}
-                      </CardFooter>
-                    </Card>
-                  );
-                })}
-              </div>
+                          </CardFooter>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </PayPalScriptProvider>
+              ) : (
+                <p className="text-xs text-muted-foreground text-center">PayPal не е конфигуриран.</p>
+              )}
             </section>
           )}
              {!isCurrentlyPromoted && !paypalClientId && !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY && (

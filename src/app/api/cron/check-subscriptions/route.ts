@@ -1,31 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { executeCleanup } from '@/app/api/admin/cleanup-promotions/route';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  const host = req.headers.get('host') || 'localhost:3000';
-  const protocol = req.headers.get('x-forwarded-proto') || 'https';
-  const url = `${protocol}://${host}/api/admin/cleanup-promotions`;
-
   try {
-    const res = await fetch(url, { method: 'POST' });
-    const data = await res.json();
-    return NextResponse.json(data);
+    const result = await executeCleanup();
+    return NextResponse.json(result);
   } catch (error: any) {
-    console.error("Cron check-subscriptions forward error:", error);
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    console.error("Cron check-subscriptions execution error:", error);
+    return NextResponse.json({ success: false, message: error?.message || 'Error running check-subscriptions cron' }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
-  const host = req.headers.get('host') || 'localhost:3000';
-  const protocol = req.headers.get('x-forwarded-proto') || 'https';
-  const url = `${protocol}://${host}/api/admin/cleanup-promotions`;
-
   try {
-    const res = await fetch(url, { method: 'POST' });
-    const data = await res.json();
-    return NextResponse.json(data);
+    const result = await executeCleanup();
+    return NextResponse.json(result);
   } catch (error: any) {
-    console.error("Cron check-subscriptions forward error:", error);
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    console.error("Cron check-subscriptions execution error:", error);
+    return NextResponse.json({ success: false, message: error?.message || 'Error running check-subscriptions cron' }, { status: 500 });
   }
 }
