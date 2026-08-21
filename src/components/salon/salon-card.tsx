@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { isFuture } from 'date-fns';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { AnimeHeartButton } from '@/components/ui/AnimeInteractive';
 
 interface SalonCardProps {
   salon: Salon;
@@ -165,14 +166,18 @@ export const SalonCard = React.memo(function SalonCard({
 
             {/* Favorite toggle button on top right */}
             {onToggleFavorite && (
-              <button
-                type="button"
-                onClick={handleFavoriteClick}
-                className="absolute top-3 right-3 p-2 rounded-full bg-black/50 hover:bg-black/75 backdrop-blur-md text-white transition-all hover:scale-110 shadow-md"
-                aria-label="Любим"
-              >
-                <Heart className={`h-4 w-4 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-white'}`} />
-              </button>
+              <div className="absolute top-3 right-3 z-10">
+                <AnimeHeartButton
+                  isFavorite={isFavorite}
+                  onToggle={(nextState) => {
+                    if (salon.id) {
+                      onToggleFavorite(salon.id, !nextState);
+                    }
+                  }}
+                  className="bg-black/50 hover:bg-black/75 backdrop-blur-md shadow-md"
+                  size={16}
+                />
+              </div>
             )}
           </div>
         </Link>

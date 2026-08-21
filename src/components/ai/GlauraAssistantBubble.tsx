@@ -41,6 +41,7 @@ import { fetchApprovedSalons } from '@/lib/salonsCache';
 import { auth, getUserProfile, submitAssistantFeedback } from '@/lib/firebase';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import type { Salon, Service, UserProfile, WorkingHoursStructure } from '@/types';
+import { animateFloating } from '@/lib/anime-utils';
 
 export interface MatchedSalonResult {
   salon: Salon;
@@ -439,8 +440,23 @@ export function GlauraAssistantBubble() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const triggerBubbleRef = useRef<HTMLDivElement>(null);
   const speechRecognitionRef = useRef<any>(null);
   const { toast } = useToast();
+
+  // Anime.js floating motion for assistant bubble
+  useEffect(() => {
+    if (!isOpen && triggerBubbleRef.current) {
+      const anim = animateFloating(triggerBubbleRef.current, {
+        translateY: [-5, 5],
+        rotate: [-1.5, 1.5],
+        duration: 3200,
+      });
+      return () => {
+        anim?.pause();
+      };
+    }
+  }, [isOpen]);
 
   // Load user profile & salons
   useEffect(() => {
@@ -1613,6 +1629,7 @@ export function GlauraAssistantBubble() {
 
       {/* Floating Trigger Bubble */}
       <motion.div
+        ref={triggerBubbleRef}
         className={`fixed bottom-6 right-6 z-[90] ${isOpen ? 'hidden sm:block' : 'block'}`}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}

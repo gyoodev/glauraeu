@@ -11,6 +11,7 @@ import { Search, ListOrdered, ShoppingBag, Home, TrendingUp, Sparkles, X, Flame 
 import { PromotedSalons } from '@/components/salon/PromotedSalons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AnimeStaggerGrid } from '@/components/ui/AnimeInteractive';
 
 const DEFAULT_MIN_RATING = 0;
 const DEFAULT_MAX_PRICE = 500;
@@ -251,11 +252,16 @@ export function SalonDirectory({
               </div>
 
               {filteredSalons.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                    {filteredSalons.map((salon) => (
-                        <SalonCard key={salon.id} salon={salon} />
-                    ))}
-                </div>
+                <AnimeStaggerGrid
+                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6"
+                  triggerKey={`${searchTerm}-${filters.region}-${filters.location}-${filters.category}-${sortOrder}-${filteredSalons.length}`}
+                >
+                  {filteredSalons.map((salon) => (
+                    <div key={salon.id} className="anime-grid-item h-full">
+                      <SalonCard salon={salon} />
+                    </div>
+                  ))}
+                </AnimeStaggerGrid>
               ) : (
                 <div className="text-center py-20 bg-card/60 backdrop-blur-md rounded-3xl border border-dashed border-border/80 p-8 space-y-4">
                     <div className="mx-auto w-16 h-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground">
@@ -310,11 +316,16 @@ export function SalonDirectory({
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                <AnimeStaggerGrid
+                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6"
+                  triggerKey={`${sortOrder}-${filteredSalons.length}`}
+                >
                   {filteredSalons.map((salon) => (
-                    <SalonCard key={salon.id} salon={salon} />
+                    <div key={salon.id} className="anime-grid-item h-full">
+                      <SalonCard salon={salon} />
+                    </div>
                   ))}
-                </div>
+                </AnimeStaggerGrid>
               </div>
            </div>
         )}

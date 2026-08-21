@@ -288,7 +288,7 @@ export default function CreateBusinessPage() {
   if (isAuthLoading) {
     return <div className="container mx-auto py-10 px-6 text-center">Зареждане на данни...</div>;
   }
-  if (!userProfile || userProfile.role !== 'business') {
+  if (!userProfile || (userProfile.role !== 'business' && userProfile.role !== 'business+' && userProfile.role !== 'admin')) {
     return <div className="container mx-auto py-10 px-6 text-center">Неоторизиран достъп. Пренасочване...</div>;
   }
 

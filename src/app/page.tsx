@@ -9,6 +9,9 @@ import type { CategorizedService } from '@/components/salon/filter-sidebar';
 import { SiteAlertsDisplay } from '@/components/layout/SiteAlertsDisplay';
 import { SalonDirectory } from '@/components/salon/SalonDirectory';
 import { SalonDirectorySkeleton } from '@/components/salon/SalonDirectorySkeleton';
+import { AnimeGlowBackdrop } from '@/components/ui/AnimeGlowBackdrop';
+import { AnimatedStatsBanner } from '@/components/layout/AnimatedStatsBanner';
+import { AnimeCategoryBar } from '@/components/salon/AnimeCategoryBar';
 
 export default function HomePage() {
   const initialSync = getCachedSalonsSync();
@@ -45,22 +48,30 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="container mx-auto py-10 px-6">
-      <SiteAlertsDisplay />
-      <header className="mb-10">
-        <HeroSlider slides={slidesData} />
-      </header>
-      {loading ? (
-        <SalonDirectorySkeleton />
-      ) : (
-        <SalonDirectory
-          initialSalons={salons}
-          initialPromotedSalons={[]}
-          initialRegularSalons={salons}
-          categorizedServices={categorizedServices}
-          regionsAndCities={bulgarianRegionsAndCities}
-        />
-      )}
+    <div className="relative min-h-screen">
+      <AnimeGlowBackdrop />
+      <div className="container mx-auto py-8 sm:py-10 px-4 sm:px-6">
+        <SiteAlertsDisplay />
+        <header className="mb-8">
+          <HeroSlider slides={slidesData} />
+        </header>
+
+        <AnimeCategoryBar />
+
+        {loading ? (
+          <SalonDirectorySkeleton />
+        ) : (
+          <SalonDirectory
+            initialSalons={salons}
+            initialPromotedSalons={[]}
+            initialRegularSalons={salons}
+            categorizedServices={categorizedServices}
+            regionsAndCities={bulgarianRegionsAndCities}
+          />
+        )}
+
+        <AnimatedStatsBanner />
+      </div>
     </div>
   );
 }

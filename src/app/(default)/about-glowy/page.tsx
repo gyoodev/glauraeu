@@ -3,20 +3,24 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Info, Link as LinkIconLucide, MessageSquare, Users, Search, CalendarCheck, Bot } from 'lucide-react'; // Renamed Link to LinkIconLucide, added more icons
+import { Sparkles, Info, Link as LinkIconLucide, MessageSquare, Users, Search, CalendarCheck, Bot, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
-import type { Metadata } from 'next';
-
-// Metadata is now in a separate file: src/app/(default)/about-glowy/metadata.ts
+import { AnimeGlowBackdrop } from '@/components/ui/AnimeGlowBackdrop';
+import { AnimeStaggerGrid } from '@/components/ui/AnimeInteractive';
+import { useInViewAnime } from '@/lib/anime-utils';
 
 export default function AboutGlowyPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto">
+    <div className="relative min-h-screen bg-background text-foreground py-12 px-4 sm:px-6 lg:px-8">
+      <AnimeGlowBackdrop />
+      <div className="max-w-5xl mx-auto relative">
         {/* Header Section */}
         <header className="text-center md:text-left mb-12">
-          <span className="text-sm font-semibold text-primary uppercase tracking-wider">ПЛАТФОРМА</span>
-          <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl text-foreground">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 mb-3">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>За платформата</span>
+          </div>
+          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl text-foreground">
             Запознайте се с Glaura
           </h1>
           <p className="mt-4 text-lg text-muted-foreground max-w-3xl mx-auto md:mx-0">
@@ -24,7 +28,7 @@ export default function AboutGlowyPage() {
           </p>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <AnimeStaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Main Content Section (Left/Main) */}
           <div className="md:col-span-2 space-y-8">
             <Card className="shadow-xl rounded-lg">
@@ -131,7 +135,7 @@ export default function AboutGlowyPage() {
               </CardContent>
             </Card>
           </div>
-        </div>
+        </AnimeStaggerGrid>
       </div>
     </div>
   );

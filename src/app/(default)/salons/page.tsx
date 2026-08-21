@@ -8,6 +8,8 @@ import { bulgarianRegionsAndCities, mockServices as allMockServices } from '@/li
 import type { CategorizedService } from '@/components/salon/filter-sidebar';
 import { SalonDirectorySkeleton } from '@/components/salon/SalonDirectorySkeleton';
 import { Sparkles, Store } from 'lucide-react';
+import { AnimeGlowBackdrop } from '@/components/ui/AnimeGlowBackdrop';
+import { AnimeCategoryBar } from '@/components/salon/AnimeCategoryBar';
 
 export default function SalonsPage() {
   const initialSync = getCachedSalonsSync();
@@ -63,11 +65,9 @@ export default function SalonsPage() {
 
   return (
     <div className="min-h-screen py-8 md:py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Ambient background glow orbs */}
-      <div className="absolute top-16 left-1/4 w-96 h-96 bg-primary/15 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-60 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none -z-10" />
+      <AnimeGlowBackdrop />
 
-      <div className="container mx-auto max-w-7xl space-y-8">
+      <div className="container mx-auto max-w-7xl space-y-8 relative">
         {/* Page Header */}
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold shadow-sm">
@@ -81,6 +81,8 @@ export default function SalonsPage() {
             Сравнявайте цени, четете реални отзиви и запазвайте часове онлайн за секунди.
           </p>
         </div>
+
+        <AnimeCategoryBar />
 
         {loading ? (
           <SalonDirectorySkeleton />
