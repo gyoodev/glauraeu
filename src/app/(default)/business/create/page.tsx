@@ -117,7 +117,7 @@ export default function CreateBusinessPage() {
         setCurrentUser(user);
         const profile = await getUserProfile(user.uid);
         setUserProfile(profile);
-        if (!profile || profile.role !== 'business') {
+        if (!profile || (profile.role !== 'business' && profile.role !== 'business+')) {
           toast({ title: 'Достъп отказан', description: 'Само бизнес потребители могат да създават бизнеси.', variant: 'destructive' });
           router.push('/');
         }
@@ -240,6 +240,7 @@ export default function CreateBusinessPage() {
         createdAt: serverTimestamp(),
         status: 'pending_approval' as 'pending_approval' | 'approved' | 'rejected',
         location: locationData,
+        isBusinessPlus: userProfile.role === 'business+' || userProfile.businessplus === true,
     };
 
     try {
