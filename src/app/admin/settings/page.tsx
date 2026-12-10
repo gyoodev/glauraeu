@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, firestore } from '@/lib/firebase';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import type { SystemStatusValue } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
@@ -22,6 +23,8 @@ export default function AdminSettingsPage() {
   const [canonicalUrl, setCanonicalUrl] = useState('');
   const [siteAuthor, setSiteAuthor] = useState('');
   const [systemStatus, setSystemStatus] = useState<SystemStatusValue>('operational');
+  const [dailyCheckInEnabled, setDailyCheckInEnabled] = useState(true);
+  const [christmasCalendarEnabled, setChristmasCalendarEnabled] = useState(true);
   const [businessPlusMonthlyPrice, setBusinessPlusMonthlyPrice] = useState<number>(15);
   const [businessPlusYearlyPrice, setBusinessPlusYearlyPrice] = useState<number>(162);
   const [silverPromotionPrice, setSilverPromotionPrice] = useState<number>(5);
@@ -54,6 +57,8 @@ export default function AdminSettingsPage() {
           setSiteAuthor(data.siteAuthor || '');
           setAdminEmail(data.adminEmail || '');
           setSystemStatus(data.systemStatus?.status || 'operational');
+          setDailyCheckInEnabled(data.dailyCheckInEnabled !== false);
+          setChristmasCalendarEnabled(data.christmasCalendarEnabled !== false);
           setBusinessPlusMonthlyPrice(data.businessPlusMonthlyPrice || 15);
           setBusinessPlusYearlyPrice(data.businessPlusYearlyPrice || 162);
           setSilverPromotionPrice(data.silverPromotionPrice || 5);
@@ -90,6 +95,8 @@ export default function AdminSettingsPage() {
         status: systemStatus,
         updatedAt: new Date().toISOString(),
       },
+      dailyCheckInEnabled,
+      christmasCalendarEnabled,
       businessPlusMonthlyPrice: Number(businessPlusMonthlyPrice) || 15,
       businessPlusYearlyPrice: Number(businessPlusYearlyPrice) || 162,
       silverPromotionPrice: Number(silverPromotionPrice) || 5,
@@ -134,6 +141,44 @@ export default function AdminSettingsPage() {
                     <SelectItem value="maintenance">Поддръжка</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="flex flex-col gap-3 p-4 border rounded-lg sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <Label htmlFor="dailyCheckInEnabled" className="text-base font-semibold">Daily Check-in</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Включва или изключва дневния Check-in и награждаването с Glow точки в профила на потребителите.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Switch
+                    id="dailyCheckInEnabled"
+                    checked={dailyCheckInEnabled}
+                    onCheckedChange={setDailyCheckInEnabled}
+                  />
+                  <span className={`text-sm font-semibold ${dailyCheckInEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                    {dailyCheckInEnabled ? 'Включен' : 'Изключен'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 p-4 border rounded-lg sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <Label htmlFor="christmasCalendarEnabled" className="text-base font-semibold">🎄 Коледен календар</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Включва коледния календар с награди за периода <strong>01.12.2026 – 31.01.2027</strong>. Извън периода календарът не се показва, дори когато е включен.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Switch
+                    id="christmasCalendarEnabled"
+                    checked={christmasCalendarEnabled}
+                    onCheckedChange={setChristmasCalendarEnabled}
+                  />
+                  <span className={`text-sm font-semibold ${christmasCalendarEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                    {christmasCalendarEnabled ? 'Включен' : 'Изключен'}
+                  </span>
+                </div>
               </div>
 
               {/* PayPal Settings Section */}

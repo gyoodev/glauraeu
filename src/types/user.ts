@@ -1,4 +1,6 @@
 
+import type { ChristmasVoucher } from '@/lib/christmas-calendar';
+
 export interface UserProfile {
   id: string;
   userId: string;
@@ -27,4 +29,9 @@ export interface UserProfile {
   previousRole?: 'business' | 'customer' | 'admin'; // Role to restore when Business+ expires
   glowPoints?: number; // Gamified points earned from check-ins & bookings
   maxStreak?: number; // Longest check-in streak achieved
+  badges?: string[]; // Unlocked profile badges
+  vouchers?: ChristmasVoucher[]; // Christmas calendar vouchers
+  christmasCheckIns?: string[]; // 'YYYY-MM-DD' dates for the Christmas calendar
+  christmasClaimedRewards?: string[]; // IDs of already granted Christmas milestones
+  vipUntil?: string; // ISO date until which the user has Christmas VIP status
 }

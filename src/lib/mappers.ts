@@ -105,6 +105,11 @@ export function mapUserProfile(raw: any, idOverride?: string): UserProfile {
     previousRole: raw.previousRole || undefined,
     glowPoints: typeof raw.glowPoints === 'number' ? raw.glowPoints : ((raw.dailyCheckIns?.length || 0) * 10),
     maxStreak: typeof raw.maxStreak === 'number' ? raw.maxStreak : (raw.dailyCheckIns?.length || 0),
+    badges: Array.isArray(raw.badges) ? raw.badges : [],
+    vouchers: Array.isArray(raw.vouchers) ? raw.vouchers : [],
+    christmasCheckIns: Array.isArray(raw.christmasCheckIns) ? raw.christmasCheckIns : [],
+    christmasClaimedRewards: Array.isArray(raw.christmasClaimedRewards) ? raw.christmasClaimedRewards : [],
+    vipUntil: raw.vipUntil || undefined,
   };
 }
 

@@ -6,6 +6,7 @@ import { BookingHistoryItem } from '@/components/user/booking-history-item';
 import { ReviewCard } from '@/components/salon/review-card';
 import { SalonCard } from '@/components/salon/salon-card';
 import { DailyCheckInCalendar } from '@/components/user/DailyCheckInCalendar';
+import { ChristmasCalendar } from '@/components/user/ChristmasCalendar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,7 @@ import {
   Flame, 
   CreditCard,
   Crown,
+  Gift,
   Sparkles,
   CalendarCheck,
   CheckCircle2,
@@ -34,11 +36,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { auth, getUserProfile, getNewsletterSubscriptionStatus, getUserBookings, getUserPayments, firestore } from '@/lib/firebase';
-import { doc, collection, query, where, getDocs, Timestamp, orderBy, getDoc as getFirestoreDoc, updateDoc, arrayRemove, arrayUnion, addDoc } from 'firebase/firestore';
+import { doc, collection, query, where, getDocs, Timestamp, orderBy, getDoc as getFirestoreDoc, updateDoc, arrayRemove, arrayUnion, addDoc, runTransaction } from 'firebase/firestore';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
 import { mapSalon, mapReview } from '@/utils/mappers';
+import {
+  CHRISTMAS_MILESTONES,
+  createChristmasVoucher,
+  getChristmasProgress,
+  isChristmasCalendarActive,
+  rollChristmasDailyPoints,
+  type ChristmasVoucher,
+} from '@/lib/christmas-calendar';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { format } from 'date-fns';
@@ -81,11 +91,23 @@ export default function AccountPage() {
   const [favoriteSalonDetails, setFavoriteSalonDetails] = useState<Salon[]>([]);
   const [isLoadingFavorites, setIsLoadingFavorites] = useState(false);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [dailyCheckInEnabled, setDailyCheckInEnabled] = useState(true);
+  const [christmasCalendarEnabled, setChristmasCalendarEnabled] = useState(true);
+  const [christmasCalendarActive, setChristmasCalendarActive] = useState(false);
+  const [isChristmasCheckingIn, setIsChristmasCheckingIn] = useState(false);
+  const [activeTab, setActiveTab] = useState('profile');
   const router = useRouter();
   const { toast } = useToast();
 
   const handleExplicitCheckIn = async () => {
     if (!currentUser || !userProfile) return;
+    if (!dailyCheckInEnabled) {
+      toast({
+        title: "Daily Check-in е изключен",
+        description: "Тази функция е временно недостъпна. Моля, опитайте по-късно.",
+      });
+      return;
+    }
     const todayStr = format(new Date(), 'yyyy-MM-dd');
     if (userProfile.dailyCheckIns?.includes(todayStr)) {
       toast({
@@ -145,11 +167,206 @@ export default function AccountPage() {
     }
   };
 
+  const handleChristmasCheckIn = async () => {
+    if (!currentUser || !userProfile) return;
+    if (!christmasCalendarEnabled) {
+      toast({
+        title: "Коледният календар е изключен",
+        description: "Тази функция е временно недостъпна. Моля, опитайте по-късно.",
+      });
+      return;
+    }
+
+    const today = new Date();
+    if (!isChristmasCalendarActive(today)) {
+      toast({
+        title: "Календарът не е активен",
+        description: "Коледният календар е активен от 01.12.2026 до 31.01.2027.",
+      });
+      return;
+    }
+
+    const todayStr = format(today, 'yyyy-MM-dd');
+    if ((userProfile.christmasCheckIns || []).includes(todayStr)) {
+      toast({
+        title: "Днес вече отворихте прозорчето!",
+        description: "Елате отново утре за нова награда.",
+      });
+      return;
+    }
+
+    setIsChristmasCheckingIn(true);
+    try {
+      const userDocRef = doc(firestore, 'users', currentUser.uid);
+      const dailyPoints = rollChristmasDailyPoints(today);
+
+      const result = await runTransaction(firestore, async (transaction) => {
+        const snapshot = await transaction.get(userDocRef);
+        if (!snapshot.exists()) {
+          throw new Error('Профилът не е намерен.');
+        }
+
+        const data = snapshot.data();
+        const currentCheckIns: string[] = Array.isArray(data.christmasCheckIns) ? data.christmasCheckIns : [];
+        if (currentCheckIns.includes(todayStr)) {
+          return { alreadyCheckedIn: true as const };
+        }
+
+        const newCheckIns = [...currentCheckIns, todayStr];
+        const claimed: string[] = Array.isArray(data.christmasClaimedRewards) ? data.christmasClaimedRewards : [];
+        const currentBadges: string[] = Array.isArray(data.badges) ? data.badges : [];
+        const currentVouchers: ChristmasVoucher[] = Array.isArray(data.vouchers) ? data.vouchers : [];
+        const currentGlow = typeof data.glowPoints === 'number' ? data.glowPoints : 0;
+
+        let pointsToAdd = dailyPoints;
+        const newBadges = [...currentBadges];
+        const newVouchers = [...currentVouchers];
+        const newClaimed = [...claimed];
+        const unlockedTitles: string[] = [];
+        let newVipUntil = typeof data.vipUntil === 'string' ? data.vipUntil : undefined;
+
+        for (const milestone of CHRISTMAS_MILESTONES) {
+          if (newClaimed.includes(milestone.id)) continue;
+
+          const progress = getChristmasProgress(milestone, newCheckIns);
+          if (progress < milestone.threshold) continue;
+
+          newClaimed.push(milestone.id);
+          unlockedTitles.push(milestone.title);
+
+          if (milestone.kind === 'points' && milestone.points) {
+            pointsToAdd += milestone.points;
+          } else if (milestone.kind === 'badge' && milestone.badge) {
+            if (!newBadges.includes(milestone.badge)) newBadges.push(milestone.badge);
+          } else if (milestone.kind === 'vip' && milestone.vipDays) {
+            const base = newVipUntil ? Math.max(new Date(newVipUntil).getTime(), Date.now()) : Date.now();
+            newVipUntil = new Date(base + milestone.vipDays * 24 * 60 * 60 * 1000).toISOString();
+          } else if (milestone.kind === 'voucher') {
+            const voucher = createChristmasVoucher(milestone, currentUser.uid);
+            if (voucher) newVouchers.push(voucher);
+          }
+        }
+
+        const newGlow = currentGlow + pointsToAdd;
+
+        transaction.update(userDocRef, {
+          christmasCheckIns: newCheckIns,
+          christmasClaimedRewards: newClaimed,
+          badges: newBadges,
+          vouchers: newVouchers,
+          glowPoints: newGlow,
+          ...(newVipUntil ? { vipUntil: newVipUntil } : {}),
+          lastUpdatedAt: new Date().toISOString(),
+        });
+
+        return {
+          alreadyCheckedIn: false as const,
+          checkIns: newCheckIns,
+          claimedRewards: newClaimed,
+          badges: newBadges,
+          vouchers: newVouchers,
+          glowPoints: newGlow,
+          vipUntil: newVipUntil,
+          dailyPoints,
+          unlockedTitles,
+        };
+      });
+
+      if (result.alreadyCheckedIn) {
+        toast({
+          title: "Днес вече отворихте прозорчето!",
+          description: "Елате отново утре за нова награда.",
+        });
+        return;
+      }
+
+      setUserProfile(prev => prev ? {
+        ...prev,
+        christmasCheckIns: result.checkIns,
+        christmasClaimedRewards: result.claimedRewards,
+        badges: result.badges,
+        vouchers: result.vouchers,
+        glowPoints: result.glowPoints,
+        vipUntil: result.vipUntil,
+      } : null);
+
+      try {
+        await addDoc(collection(firestore, 'notifications'), {
+          userId: currentUser.uid,
+          message: result.unlockedTitles.length > 0
+            ? `Коледен Check-in! Получихте +${result.dailyPoints} Glow точки и отключихте: ${result.unlockedTitles.join(', ')}.`
+            : `Коледен Check-in! Получихте +${result.dailyPoints} Glow точки.`,
+          link: '/account#christmas-calendar',
+          read: false,
+          createdAt: Timestamp.now(),
+          type: 'info',
+        });
+      } catch (notifErr) {
+        console.debug("Notification write failed:", notifErr);
+      }
+
+      toast({
+        title: `🎁 +${result.dailyPoints} Glow точки!`,
+        description: result.unlockedTitles.length > 0
+          ? `Отключихте: ${result.unlockedTitles.join(', ')}`
+          : "Продължавайте серията, за да отключите още награди.",
+      });
+    } catch (err: any) {
+      console.error("Christmas check-in error:", err);
+      toast({
+        title: "Грешка при коледен Check-in",
+        description: err.message || "Моля, опитайте отново.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsChristmasCheckingIn(false);
+    }
+  };
+
   const handleSubscriptionChange = useCallback(() => {
     if (userProfile?.email) {
       getNewsletterSubscriptionStatus(userProfile.email).then(setNewsletterStatus);
     }
   }, [userProfile?.email]);
+
+  // Load the global Daily Check-in and Christmas calendar settings from the admin panel.
+  useEffect(() => {
+    if (!firestore || !firestore.type) {
+      setChristmasCalendarActive(isChristmasCalendarActive(new Date()));
+      return;
+    }
+    let isMounted = true;
+
+    setChristmasCalendarActive(isChristmasCalendarActive(new Date()));
+
+    getFirestoreDoc(doc(firestore, 'settings', 'websiteSettings'))
+      .then((snapshot) => {
+        if (!isMounted) return;
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          setDailyCheckInEnabled(data.dailyCheckInEnabled !== false);
+          setChristmasCalendarEnabled(data.christmasCalendarEnabled !== false);
+        }
+      })
+      .catch((error) => {
+        console.debug('Could not load check-in settings:', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Open a specific tab when navigating with a hash (e.g. from the header).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const hash = window.location.hash.replace('#', '');
+    if (hash === 'daily-checkin') {
+      setActiveTab(dailyCheckInEnabled ? 'daily-checkin' : 'profile');
+    } else if (hash === 'christmas-calendar') {
+      setActiveTab(christmasCalendarEnabled && christmasCalendarActive ? 'christmas' : 'profile');
+    }
+  }, [dailyCheckInEnabled, christmasCalendarEnabled, christmasCalendarActive]);
 
   // Auth and profile listener
   useEffect(() => {
@@ -400,12 +617,14 @@ export default function AccountPage() {
                 <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground">Резервации</span>
                 <span className="text-lg sm:text-xl md:text-2xl font-extrabold text-foreground mt-0.5">{bookings.length}</span>
               </div>
-              <div className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-card/60 border border-border/40 sm:border-0 sm:bg-transparent">
-                <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                  <Flame className="h-3.5 w-3.5 text-orange-500" /> Серия Check-in
-                </span>
-                <span className="text-lg sm:text-xl md:text-2xl font-extrabold text-orange-500 mt-0.5">{streakCount} дни</span>
-              </div>
+              {dailyCheckInEnabled && (
+                <div className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-card/60 border border-border/40 sm:border-0 sm:bg-transparent">
+                  <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                    <Flame className="h-3.5 w-3.5 text-orange-500" /> Серия Check-in
+                  </span>
+                  <span className="text-lg sm:text-xl md:text-2xl font-extrabold text-orange-500 mt-0.5">{streakCount} дни</span>
+                </div>
+              )}
               <div className="flex flex-col items-center justify-center p-2.5 rounded-2xl bg-card/60 border border-border/40 sm:border-0 sm:bg-transparent">
                 <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground">Написани отзиви</span>
                 <span className="text-lg sm:text-xl md:text-2xl font-extrabold text-foreground mt-0.5">{reviews.length}</span>
@@ -419,20 +638,32 @@ export default function AccountPage() {
         )}
 
         {/* Profile Tabs Navigation - Scrollable on mobile */}
-        <Tabs defaultValue="profile" className="w-full space-y-6 sm:space-y-8">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6 sm:space-y-8">
           <div className="w-full overflow-x-auto no-scrollbar pb-1">
             <TabsList className="inline-flex h-auto min-w-full sm:min-w-0 flex-nowrap items-center justify-start rounded-2xl bg-muted/60 backdrop-blur-md p-1.5 text-muted-foreground gap-1.5 border border-border/70 shadow-sm">
               <TabsTrigger value="profile" className="rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold whitespace-nowrap transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/40">
                 <Edit3 className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" /> Профил
               </TabsTrigger>
-              <TabsTrigger value="daily-checkin" className="rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold whitespace-nowrap transition-all data-[state=active]:bg-background data-[state=active]:text-orange-500 data-[state=active]:shadow-md hover:bg-background/40">
-                <Flame className="mr-1.5 sm:mr-2 h-4 w-4 text-orange-500 shrink-0" /> Check-in
-                {streakCount > 0 && (
-                  <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400">
-                    {streakCount}
-                  </span>
-                )}
-              </TabsTrigger>
+              {dailyCheckInEnabled && (
+                <TabsTrigger value="daily-checkin" className="rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold whitespace-nowrap transition-all data-[state=active]:bg-background data-[state=active]:text-orange-500 data-[state=active]:shadow-md hover:bg-background/40">
+                  <Flame className="mr-1.5 sm:mr-2 h-4 w-4 text-orange-500 shrink-0" /> Check-in
+                  {streakCount > 0 && (
+                    <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                      {streakCount}
+                    </span>
+                  )}
+                </TabsTrigger>
+              )}
+              {christmasCalendarEnabled && christmasCalendarActive && (
+                <TabsTrigger value="christmas" className="rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold whitespace-nowrap transition-all data-[state=active]:bg-background data-[state=active]:text-red-600 data-[state=active]:shadow-md hover:bg-background/40">
+                  <Gift className="mr-1.5 sm:mr-2 h-4 w-4 text-red-500 shrink-0" /> Коледен календар
+                  {(userProfile?.christmasCheckIns?.length || 0) > 0 && (
+                    <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-red-500/15 text-red-600 dark:text-red-400">
+                      {userProfile?.christmasCheckIns?.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+              )}
               <TabsTrigger value="bookings" className="rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-bold whitespace-nowrap transition-all data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-md hover:bg-background/40">
                 <History className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" /> Резервации
                 {bookings.length > 0 && (
@@ -482,20 +713,42 @@ export default function AccountPage() {
           </TabsContent>
 
           {/* Daily Check-in Tab */}
-          <TabsContent value="daily-checkin" id="daily-checkin" className="mt-0">
-            {userProfile ? (
-              <DailyCheckInCalendar 
-                checkIns={userProfile.dailyCheckIns || []}
-                userRole={userProfile.role}
-                glowPoints={userProfile.glowPoints}
-                maxStreak={userProfile.maxStreak}
-                onCheckIn={handleExplicitCheckIn}
-                isCheckingIn={isCheckingIn}
-              />
-            ) : (
-              <Card className="rounded-3xl p-6 sm:p-8"><Skeleton className="h-64 w-full" /></Card>
-            )}
-          </TabsContent>
+          {dailyCheckInEnabled && (
+            <TabsContent value="daily-checkin" id="daily-checkin" className="mt-0">
+              {userProfile ? (
+                <DailyCheckInCalendar 
+                  checkIns={userProfile.dailyCheckIns || []}
+                  userRole={userProfile.role}
+                  glowPoints={userProfile.glowPoints}
+                  maxStreak={userProfile.maxStreak}
+                  onCheckIn={handleExplicitCheckIn}
+                  isCheckingIn={isCheckingIn}
+                />
+              ) : (
+                <Card className="rounded-3xl p-6 sm:p-8"><Skeleton className="h-64 w-full" /></Card>
+              )}
+            </TabsContent>
+          )}
+
+          {/* Christmas Calendar Tab */}
+          {christmasCalendarEnabled && christmasCalendarActive && (
+            <TabsContent value="christmas" id="christmas-calendar" className="mt-0">
+              {userProfile ? (
+                <ChristmasCalendar
+                  checkIns={userProfile.christmasCheckIns || []}
+                  claimedRewards={userProfile.christmasClaimedRewards || []}
+                  glowPoints={userProfile.glowPoints}
+                  badges={userProfile.badges || []}
+                  vouchers={userProfile.vouchers || []}
+                  vipUntil={userProfile.vipUntil}
+                  onCheckIn={handleChristmasCheckIn}
+                  isCheckingIn={isChristmasCheckingIn}
+                />
+              ) : (
+                <Card className="rounded-3xl p-6 sm:p-8"><Skeleton className="h-64 w-full" /></Card>
+              )}
+            </TabsContent>
+          )}
 
           {/* Bookings Tab */}
           <TabsContent value="bookings" className="mt-0">

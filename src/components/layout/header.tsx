@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect, type ReactNode, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
-import { Menu, Sparkles as AppIcon, User, LogOut, Bell, LogIn, Sun, Moon, LayoutDashboard, Laptop, Smartphone, Flame } from 'lucide-react';
+import { Menu, Sparkles as AppIcon, User, LogOut, Bell, LogIn, Sun, Moon, LayoutDashboard, Laptop, Smartphone, Flame, Gift } from 'lucide-react';
 import { auth, getUserProfile, getUserNotifications, markAllUserNotificationsAsRead, markNotificationAsRead, firestore } from '@/lib/firebase';
 import { onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
-import { collection, query, where, onSnapshot, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import type { Notification } from '@/types';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -21,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { mapNotification } from '@/utils/mappers';
+import { isChristmasCalendarActive } from '@/lib/christmas-calendar';
 // DropdownMenu components are no longer needed here for profile
 
 const navItems = [
@@ -44,6 +45,9 @@ export function Header() {
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [themeSetting, setThemeSetting] = useState<'light' | 'dark' | 'system'>('system');
   const [isMobileView, setIsMobileView] = useState(false);
+  const [dailyCheckInEnabled, setDailyCheckInEnabled] = useState(true);
+  const [christmasCalendarEnabled, setChristmasCalendarEnabled] = useState(true);
+  const [christmasCalendarActive, setChristmasCalendarActive] = useState(false);
 
   useEffect(() => {
     // Theme initialization
@@ -79,6 +83,34 @@ export function Header() {
     }
   }, [themeSetting, applyTheme]);
   
+
+  // Load the global Daily Check-in and Christmas calendar settings from the admin panel.
+  useEffect(() => {
+    if (!firestore || !firestore.type) {
+      setChristmasCalendarActive(isChristmasCalendarActive(new Date()));
+      return;
+    }
+    let isMounted = true;
+
+    setChristmasCalendarActive(isChristmasCalendarActive(new Date()));
+
+    getDoc(doc(firestore, 'settings', 'websiteSettings'))
+      .then((snapshot) => {
+        if (!isMounted) return;
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          setDailyCheckInEnabled(data.dailyCheckInEnabled !== false);
+          setChristmasCalendarEnabled(data.christmasCalendarEnabled !== false);
+        }
+      })
+      .catch((error) => {
+        console.debug('Could not load check-in settings:', error);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleSetTheme = useCallback((theme: 'light' | 'dark' | 'system') => {
     setThemeSetting(theme);
@@ -282,11 +314,20 @@ export function Header() {
             </DropdownMenu>
           )}
 
-          {isLoggedIn && (
+          {isLoggedIn && dailyCheckInEnabled && (
             <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex rounded-xl text-xs font-bold text-orange-500 hover:bg-orange-500/10 hover:text-orange-600 transition-colors px-2.5">
               <Link href="/account#daily-checkin" title="Daily Check-in">
                 <Flame className="h-4 w-4 mr-1 text-orange-500 animate-pulse" />
                 Check-in
+              </Link>
+            </Button>
+          )}
+
+          {isLoggedIn && christmasCalendarEnabled && christmasCalendarActive && (
+            <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex rounded-xl text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-500/10 hover:text-red-700 transition-colors px-2.5">
+              <Link href="/account#christmas-calendar" title="Коледен календар">
+                <Gift className="h-4 w-4 mr-1 text-red-500" />
+                Коледен
               </Link>
             </Button>
           )}
@@ -411,11 +452,20 @@ export function Header() {
 
                 {isLoggedIn ? (
                   <>
-                    <Button variant="ghost" asChild className="justify-start text-base py-3 text-orange-500 hover:text-orange-600 hover:bg-orange-500/10 font-bold" onClick={() => setIsMobileMenuOpen(false)}>
-                        <Link href="/account#daily-checkin">
-                            <Flame className="mr-2 h-5 w-5 text-orange-500" /> Daily Check-in
-                        </Link>
-                    </Button>
+                    {dailyCheckInEnabled && (
+                      <Button variant="ghost" asChild className="justify-start text-base py-3 text-orange-500 hover:text-orange-600 hover:bg-orange-500/10 font-bold" onClick={() => setIsMobileMenuOpen(false)}>
+                          <Link href="/account#daily-checkin">
+                              <Flame className="mr-2 h-5 w-5 text-orange-500" /> Daily Check-in
+                          </Link>
+                      </Button>
+                    )}
+                    {christmasCalendarEnabled && christmasCalendarActive && (
+                      <Button variant="ghost" asChild className="justify-start text-base py-3 text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-500/10 font-bold" onClick={() => setIsMobileMenuOpen(false)}>
+                          <Link href="/account#christmas-calendar">
+                              <Gift className="mr-2 h-5 w-5 text-red-500" /> Коледен календар
+                          </Link>
+                      </Button>
+                    )}
                     <Button variant="outline" asChild className="justify-start text-base py-3" onClick={() => setIsMobileMenuOpen(false)}>
                         <Link href="/account">
                             <User className="mr-2 h-4 w-4" /> Профил

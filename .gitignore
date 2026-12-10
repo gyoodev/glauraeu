@@ -40,3 +40,6 @@ next-env.d.ts
 # capacitor
 /android
 /ios
+
+# local system architecture map — not for GitHub
+/SYSTEM_MAP.md
