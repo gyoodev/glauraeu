@@ -344,11 +344,23 @@ export default function AdminPaymentsPage() {
             onClick={async () => {
               setIsCleaning(true);
               try {
-                const res = await fetch('/api/admin/cleanup-promotions', { method: 'POST' });
+                const token = await auth.currentUser?.getIdToken();
+                const res = await fetch('/api/admin/cleanup-promotions', {
+                  method: 'POST',
+                  headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+                });
                 const data = await res.json();
+                if (!res.ok) {
+                  toast({
+                    title: "Грешка",
+                    description: data?.message || "Неуспешно обновяване на статусите.",
+                    variant: "destructive",
+                  });
+                  return;
+                }
                 toast({ 
                   title: "Статусът е обновен", 
-                  description: `Изтекли: ${data.stats.salonsCleaned} салона и ${data.stats.usersCleaned} абонамента.` 
+                  description: `Изтекли: ${data.stats?.salonsCleaned ?? 0} салона, ${data.stats?.usersCleaned ?? 0} абонамента и ${data.stats?.subscriptionsExpired ?? 0} записа за абонамент.` 
                 });
                 fetchPayments(); // Refresh the list to show updated statuses
               } catch (e) {

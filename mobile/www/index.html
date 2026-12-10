@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F0A1F" />
+    <meta name="glaura-server-url" content="https://glaura.eu" />
+    <title>Glaura — връзката е прекъсната</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f0a1f;
+        --card: #1b1233;
+        --primary: #a855f7;
+        --primary-soft: rgba(168, 85, 247, 0.16);
+        --text: #f6f2ff;
+        --muted: #b9aed4;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        background:
+          radial-gradient(circle at 20% 0%, rgba(168, 85, 247, 0.28), transparent 45%),
+          radial-gradient(circle at 90% 100%, rgba(236, 72, 153, 0.18), transparent 45%),
+          var(--bg);
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        padding-top: max(24px, env(safe-area-inset-top));
+        padding-bottom: max(24px, env(safe-area-inset-bottom));
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)), var(--card);
+        border: 1px solid rgba(168, 85, 247, 0.25);
+        border-radius: 28px;
+        padding: 32px 26px;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      .logo {
+        width: 88px;
+        height: 88px;
+        margin: 0 auto 20px;
+        border-radius: 24px;
+        display: grid;
+        place-items: center;
+        background: var(--primary-soft);
+        border: 1px solid rgba(168, 85, 247, 0.35);
+        font-size: 40px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 24px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 22px;
+        color: var(--muted);
+        line-height: 1.55;
+        font-size: 15px;
+      }
+      .url {
+        display: inline-block;
+        margin-bottom: 22px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--muted);
+        font-size: 12px;
+        word-break: break-all;
+      }
+      button, a.button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 14px 18px;
+        border-radius: 16px;
+        border: 0;
+        background: linear-gradient(135deg, #a855f7, #7c3aed);
+        color: #fff;
+        font-size: 15px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      button:active, a.button:active { transform: translateY(1px); }
+      .hint {
+        margin-top: 18px;
+        margin-bottom: 0;
+        font-size: 12px;
+        color: rgba(185, 174, 212, 0.75);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="logo" aria-hidden="true">✦</div>
+      <h1>Няма връзка с Glaura</h1>
+      <p>
+        Проверете интернет връзката си и опитайте отново. Ако проблемът остане,
+        затворете приложението и го отворете след минута.
+      </p>
+      <span class="url" id="server-url">https://glaura.eu</span>
+      <button type="button" onclick="retry()">Опитай отново</button>
+      <p class="hint">Glaura · Открий своя блясък</p>
+    </main>
+    <script>
+      (function () {
+        var meta = document.querySelector('meta[name="glaura-server-url"]');
+        var target = (meta && meta.content) || 'https://glaura.eu';
+        var label = document.getElementById('server-url');
+        if (label) label.textContent = target;
+        window.retry = function () {
+          window.location.href = target;
+        };
+      })();
+    </script>
+  </body>
+</html>

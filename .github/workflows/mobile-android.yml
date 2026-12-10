@@ -1,0 +1,171 @@
+name: Mobile Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+      version_code:
+        description: 'Android versionCode (integer)'
+        required: false
+        default: '1'
+      server_url:
+        description: 'Deployed Glaura URL loaded by the app'
+        required: false
+        default: 'https://glaura.eu'
+      app_id:
+        description: 'Android applicationId'
+        required: false
+        default: 'com.glaura.app'
+      app_name:
+        description: 'Display name'
+        required: false
+        default: 'Glaura'
+  push:
+    tags:
+      - 'mobile-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CAPACITOR_SERVER_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.server_url || 'https://glaura.eu' }}
+  CAPACITOR_APP_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.app_id || 'com.glaura.app' }}
+  CAPACITOR_APP_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.app_name || 'Glaura' }}
+  MOBILE_VERSION_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.version_name || '1.0.0' }}
+  MOBILE_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.version_code || '1' }}
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  build:
+    name: Build Android APK / AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate mobile icons and splash screens
+        run: node scripts/mobile-prepare.mjs
+
+      - name: Add / sync Capacitor Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply app version
+        run: node scripts/mobile-set-version.mjs
+
+      - name: Generate Android resources
+        run: npx capacitor-assets generate --android --assetPath mobile/assets
+
+      - name: Configure Android signing
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+            node scripts/android-signing.mjs
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "Android release signing enabled."
+          else
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::Android signing secrets are missing. Building a debug APK (installable, but not Play Store ready)."
+          fi
+
+      - name: Build signed release APK + AAB
+        if: steps.signing.outputs.mode == 'release'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --stacktrace
+
+      - name: Build debug APK
+        if: steps.signing.outputs.mode == 'debug'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "dist/Glaura-${MOBILE_VERSION_NAME}-release.apk"
+          fi
+          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab "dist/Glaura-${MOBILE_VERSION_NAME}-release.aab"
+          fi
+          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Glaura-${MOBILE_VERSION_NAME}-debug.apk"
+          fi
+          ls -lh dist
+          {
+            echo "### Android build"
+            echo ""
+            echo "- Version: \`${MOBILE_VERSION_NAME}\` (code \`${MOBILE_VERSION_CODE}\`)"
+            echo "- Mode: \`${{ steps.signing.outputs.mode }}\`"
+            echo "- Server: ${CAPACITOR_SERVER_URL}"
+            echo ""
+            echo "**Files**"
+            ls -1 dist | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: glaura-android-${{ env.MOBILE_VERSION_NAME }}-${{ github.run_number }}
+          path: dist/*
+          retention-days: 30
+
+      - name: Publish latest Android release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-android-latest
+          name: Glaura Android — latest build
+          body: |
+            Automated Android build.
+
+            - Version: `${{ env.MOBILE_VERSION_NAME }}` (code `${{ env.MOBILE_VERSION_CODE }}`)
+            - Mode: `${{ steps.signing.outputs.mode }}`
+            - Server: ${{ env.CAPACITOR_SERVER_URL }}
+            - Commit: `${{ github.sha }}`
+
+            **APK** — install on a device.
+            **AAB** — upload to Google Play.
+          files: dist/*
+          make_latest: true

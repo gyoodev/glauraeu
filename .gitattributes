@@ -1,0 +1,4 @@
+# Keep CI-critical files on LF so scripts run on Linux/macOS runners.
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

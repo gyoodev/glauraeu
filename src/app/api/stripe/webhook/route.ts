@@ -175,25 +175,73 @@ export async function POST(req: NextRequest) {
     if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
         const subscription = event.data.object as Stripe.Subscription;
         const subscriptionRef = adminDb.collection('subscriptions').doc(subscription.id);
-        await subscriptionRef.update({ status: subscription.status });
+        const subscriptionDoc = await subscriptionRef.get();
 
-        if (subscription.status === 'canceled' || subscription.status === 'unpaid') {
-            const subscriptionDoc = await subscriptionRef.get();
-            if (subscriptionDoc.exists) {
-                const userId = subscriptionDoc.data()?.userId;
-                if (userId) {
-                    const userRef = adminDb.collection('users').doc(userId);
-                    const userDoc = await userRef.get();
-                    const restoredRole = userDoc.data()?.previousRole || 'business';
+        // Only subscriptions created through the app have a local record to sync.
+        if (!subscriptionDoc.exists) {
+            return NextResponse.json({ received: true });
+        }
 
-                    await userRef.update({
-                        role: restoredRole,
-                        businessPlusExpiresAt: null,
-                        businessplus: false,
-                        lastUpdatedAt: new Date().toISOString(),
-                    });
-                }
-            }
+        const existing = subscriptionDoc.data() || {};
+        const nowIso = new Date().toISOString();
+
+        const hasPeriodStart = typeof subscription.current_period_start === 'number' && subscription.current_period_start > 0;
+        const hasPeriodEnd = typeof subscription.current_period_end === 'number' && subscription.current_period_end > 0;
+        const periodStart = hasPeriodStart
+            ? AdminTimestamp.fromMillis(subscription.current_period_start * 1000)
+            : existing.currentPeriodStart;
+        const periodEnd = hasPeriodEnd
+            ? AdminTimestamp.fromMillis(subscription.current_period_end * 1000)
+            : existing.currentPeriodEnd;
+        const expiryIso = hasPeriodEnd
+            ? new Date(subscription.current_period_end * 1000).toISOString()
+            : existing.businessPlusExpiresAt;
+
+        await subscriptionRef.update({
+            status: subscription.status,
+            currentPeriodStart: periodStart,
+            currentPeriodEnd: periodEnd,
+            lastUpdatedAt: nowIso,
+        });
+
+        const userId = existing.userId;
+        if (!userId) {
+            return NextResponse.json({ received: true });
+        }
+
+        const userRef = adminDb.collection('users').doc(userId);
+        const userDoc = await userRef.get();
+        if (!userDoc.exists) {
+            return NextResponse.json({ received: true });
+        }
+
+        const userData = userDoc.data() || {};
+        const storedPreviousRole = userData.previousRole;
+        const restoredRole = storedPreviousRole && storedPreviousRole !== 'business+' ? storedPreviousRole : 'business';
+        const activeStatuses = ['active', 'trialing', 'past_due'];
+        const deadStatuses = ['canceled', 'unpaid', 'incomplete_expired'];
+
+        if (deadStatuses.includes(subscription.status)) {
+            await userRef.update({
+                role: restoredRole,
+                businessPlusExpiresAt: null,
+                businessplus: false,
+                lastUpdatedAt: nowIso,
+            });
+        } else if (activeStatuses.includes(subscription.status) && expiryIso) {
+            // Renewals extend access; keep the user on Business+ until the new period ends.
+            const currentRole = userData.role;
+            const previousRole = (currentRole && currentRole !== 'business+')
+                ? currentRole
+                : (userData.previousRole || 'business');
+
+            await userRef.set({
+                role: 'business+',
+                previousRole,
+                businessPlusExpiresAt: expiryIso,
+                businessplus: true,
+                lastUpdatedAt: nowIso,
+            }, { merge: true });
         }
     }
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { collection, getDocs, doc, setDoc, query, orderBy, Timestamp } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase';
+import { auth, firestore } from '@/lib/firebase';
 import type { UserProfile, Salon, Payment } from '@/types';
 import { mapUserProfile, mapSalon, mapPayment } from '@/utils/mappers';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -93,12 +93,25 @@ export default function AdminSubscriptionsPage() {
   const handleRunCleanupWorker = async () => {
     setIsRunningWorker(true);
     try {
-      const res = await fetch('/api/admin/cleanup-promotions', { method: 'POST' });
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        toast({
+          title: 'Сесията е изтекла',
+          description: 'Влезте отново, за да стартирате синхронизацията.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      const res = await fetch('/api/admin/cleanup-promotions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
       const data = await res.json();
       if (data.success) {
         toast({
           title: "Worker синхронизацията завърши",
-          description: `Върнати потребители към стара роля: ${data.stats?.usersCleaned ?? 0}, Деактивирани промоции: ${data.stats?.salonsCleaned ?? 0}`,
+          description: `Върнати потребители към стара роля: ${data.stats?.usersCleaned ?? 0}, Деактивирани промоции: ${data.stats?.salonsCleaned ?? 0}, Изтекли абонаменти: ${data.stats?.subscriptionsExpired ?? 0}.`,
         });
         await fetchData();
       } else {

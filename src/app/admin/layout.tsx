@@ -24,6 +24,7 @@ import {
   Crown,
   Gift,
   Megaphone,
+  Smartphone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -54,6 +55,7 @@ const navItems: NavItem[] = [
   { href: '/admin/contacts', label: 'Запитвания', icon: Mail },
   { href: '/admin/newsletter', label: 'Бюлетин', icon: Newspaper },
   { href: '/admin/payments', label: 'Плащания', icon: CreditCard },
+  { href: '/admin/mobile', label: 'Мобилно приложение', icon: Smartphone },
   { href: '/admin/settings', label: 'Настройки', icon: Settings },
 ];
 

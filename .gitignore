@@ -37,9 +37,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# capacitor
+# capacitor / mobile builds
 /android
 /ios
+/mobile/assets/
+/dist/
 
 # local system architecture map — not for GitHub
 /SYSTEM_MAP.md
