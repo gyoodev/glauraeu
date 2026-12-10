@@ -150,6 +150,17 @@ export function ClientFooter() {
             ))}
           </div>
           <p>&copy; {new Date().getFullYear()} Glaura. Всички права запазени.</p>
+          <p className="mt-1.5">
+            Developed by{' '}
+            <a
+              href="https://www.gkdev.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-primary hover:text-primary/80 hover:underline transition-colors"
+            >
+              GKDEV
+            </a>
+          </p>
           <SystemStatusIndicator />
         </div>
       </div>

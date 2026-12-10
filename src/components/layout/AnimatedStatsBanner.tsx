@@ -65,7 +65,7 @@ const STATS_DATA: StatItem[] = [
 
 export function AnimatedStatsBanner() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [hasAnimated, setHasAnimated] = useState(false);
+  const hasAnimatedRef = useRef(false);
   const [displayValues, setDisplayValues] = useState<Record<string, number>>({
     salons: 0,
     bookings: 0,
@@ -80,45 +80,46 @@ export function AnimatedStatsBanner() {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting && !hasAnimated) {
-            setHasAnimated(true);
+          // Guard with a ref (not state) so the effect is never re-run and the
+          // entrance animation is never cancelled while it is still playing.
+          if (!entry.isIntersecting || hasAnimatedRef.current) return;
+          hasAnimatedRef.current = true;
 
-            // 1. Anime.js Staggered Entrance of the Stat Cards
-            const cards = el.querySelectorAll('.stat-card');
-            animate(cards, {
-              opacity: [0, 1],
-              translateY: [35, 0],
-              scale: [0.92, 1],
-              delay: stagger(120, { start: 100 }),
-              duration: 800,
-              ease: 'outBack',
-            });
+          // 1. Anime.js Staggered Entrance of the Stat Cards
+          const cards = el.querySelectorAll('.stat-card');
+          animate(cards, {
+            opacity: [0, 1],
+            translateY: [35, 0],
+            scale: [0.92, 1],
+            delay: stagger(120, { start: 100 }),
+            duration: 800,
+            ease: 'outBack',
+          });
 
-            // 2. Anime.js Number Counter Animation
-            const countersObj = {
-              salons: 0,
-              bookings: 0,
-              rating: 0,
-              satisfaction: 0,
-            };
+          // 2. Anime.js Number Counter Animation
+          const countersObj = {
+            salons: 0,
+            bookings: 0,
+            rating: 0,
+            satisfaction: 0,
+          };
 
-            animate(countersObj, {
-              salons: 520,
-              bookings: 48500,
-              rating: 4.9,
-              satisfaction: 99.4,
-              duration: 2200,
-              ease: 'outExpo',
-              onUpdate: () => {
-                setDisplayValues({
-                  salons: Math.round(countersObj.salons),
-                  bookings: Math.round(countersObj.bookings),
-                  rating: Number(countersObj.rating.toFixed(1)),
-                  satisfaction: Number(countersObj.satisfaction.toFixed(1)),
-                });
-              },
-            });
-          }
+          animate(countersObj, {
+            salons: 520,
+            bookings: 48500,
+            rating: 4.9,
+            satisfaction: 99.4,
+            duration: 2200,
+            ease: 'outExpo',
+            onUpdate: () => {
+              setDisplayValues({
+                salons: Math.round(countersObj.salons),
+                bookings: Math.round(countersObj.bookings),
+                rating: Number(countersObj.rating.toFixed(1)),
+                satisfaction: Number(countersObj.satisfaction.toFixed(1)),
+              });
+            },
+          });
         });
       },
       { threshold: 0.2 }
@@ -133,7 +134,7 @@ export function AnimatedStatsBanner() {
         cards.forEach((c) => remove(c));
       }
     };
-  }, [hasAnimated]);
+  }, []);
 
   const handleCardHover = (e: React.MouseEvent<HTMLDivElement>) => {
     const icon = e.currentTarget.querySelector('.stat-icon');
