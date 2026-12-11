@@ -4,9 +4,16 @@ const GITHUB_API = 'https://api.github.com';
 
 export interface GitHubMobileConfig {
   token: string;
+  tokenSource: 'GITHUB_MOBILE_TOKEN' | 'GITHUB_TOKEN';
   owner: string;
   repo: string;
   branch: string;
+}
+
+export interface GitHubAccessCheck {
+  ok: boolean;
+  status: number;
+  message: string;
 }
 
 export interface GitHubWorkflowRun {
@@ -45,21 +52,115 @@ export const ANDROID_RELEASE_TAG = 'mobile-android-latest';
 export const IOS_RELEASE_TAG = 'mobile-ios-latest';
 
 /**
+ * Environment values are often pasted with a trailing newline, wrapping quotes
+ * or an accidental "Bearer " prefix. Any of those makes GitHub reject the
+ * request with 401, so normalise before use.
+ */
+function readEnvValue(name: string): string | null {
+  const raw = process.env[name];
+  if (!raw) return null;
+
+  let value = raw.trim();
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  value = value.replace(/^Bearer\s+/i, '').trim();
+
+  return value || null;
+}
+
+/**
  * Reads the server-only GitHub configuration from environment variables.
  * `GITHUB_MOBILE_TOKEN` is preferred to avoid clashing with platform tokens.
  */
 export function getGitHubMobileConfig(): GitHubMobileConfig | null {
-  const token = process.env.GITHUB_MOBILE_TOKEN || process.env.GITHUB_TOKEN;
+  const mobileToken = readEnvValue('GITHUB_MOBILE_TOKEN');
+  const fallbackToken = readEnvValue('GITHUB_TOKEN');
+  const token = mobileToken || fallbackToken;
   if (!token) return null;
 
-  const repository = process.env.GITHUB_REPOSITORY || '';
+  const repository = (readEnvValue('GITHUB_REPOSITORY') || '').trim();
   const [repoOwner, repoName] = repository.split('/');
 
-  const owner = process.env.GITHUB_OWNER || repoOwner || 'gyoodev';
-  const repo = process.env.GITHUB_REPO || repoName || 'glauraeu';
-  const branch = process.env.GITHUB_DEFAULT_BRANCH || 'main';
+  const owner = (readEnvValue('GITHUB_OWNER') || repoOwner || 'gyoodev').trim();
+  const repo = (readEnvValue('GITHUB_REPO') || repoName || 'glauraeu').trim();
+  const branch = (readEnvValue('GITHUB_DEFAULT_BRANCH') || 'main').trim();
 
-  return { token, owner, repo, branch };
+  return {
+    token,
+    tokenSource: mobileToken ? 'GITHUB_MOBILE_TOKEN' : 'GITHUB_TOKEN',
+    owner,
+    repo,
+    branch,
+  };
+}
+
+/**
+ * Verifies that the token can actually read the repository. This turns opaque
+ * "no runs" responses into an actionable message (bad token, missing scope or
+ * wrong repository).
+ */
+export async function checkRepositoryAccess(
+  config: GitHubMobileConfig
+): Promise<GitHubAccessCheck> {
+  try {
+    const response = await githubFetch(config, `/repos/${config.owner}/${config.repo}`);
+
+    if (response.ok) {
+      return {
+        ok: true,
+        status: response.status,
+        message: `Връзката с ${config.owner}/${config.repo} работи.`,
+      };
+    }
+
+    const body = await response.text().catch(() => '');
+    const excerpt = body.replace(/\s+/g, ' ').trim().slice(0, 200);
+
+    if (response.status === 401) {
+      return {
+        ok: false,
+        status: 401,
+        message:
+          'GitHub отхвърли токена (401 Bad credentials). Проверете дали GITHUB_MOBILE_TOKEN е копиран изцяло, без нов ред и без кавички, и дали не е изтекъл.',
+      };
+    }
+
+    if (response.status === 403) {
+      return {
+        ok: false,
+        status: 403,
+        message:
+          'Токенът няма нужните права (403). За fine-grained token задайте Actions: Read and write и Contents: Read за това repository.',
+      };
+    }
+
+    if (response.status === 404) {
+      return {
+        ok: false,
+        status: 404,
+        message: `Repository ${config.owner}/${config.repo} не е намерено или токенът няма достъп до него (404). Проверете GITHUB_OWNER / GITHUB_REPO и дали токенът е издаден за правилния акаунт.`,
+      };
+    }
+
+    return {
+      ok: false,
+      status: response.status,
+      message: `GitHub върна ${response.status}${excerpt ? `: ${excerpt}` : '.'}`,
+    };
+  } catch (error: any) {
+    return {
+      ok: false,
+      status: 0,
+      message:
+        error?.name === 'AbortError'
+          ? 'GitHub не отговори в рамките на 15 секунди.'
+          : `Неуспешна връзка с GitHub: ${error?.message || error}`,
+    };
+  }
 }
 
 async function githubFetch(

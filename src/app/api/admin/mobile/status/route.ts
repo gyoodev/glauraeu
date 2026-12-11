@@ -5,6 +5,7 @@ import {
   ANDROID_WORKFLOW,
   IOS_RELEASE_TAG,
   IOS_WORKFLOW,
+  checkRepositoryAccess,
   getGitHubMobileConfig,
   getLatestRelease,
   getLatestWorkflowRun,
@@ -22,12 +23,38 @@ export async function GET(req: NextRequest) {
   if (!config) {
     return NextResponse.json({
       configured: false,
+      tokenSource: null,
       repo: null,
       runsPageUrl: null,
+      access: {
+        ok: false,
+        status: 0,
+        message:
+          'GITHUB_MOBILE_TOKEN липсва в сървърните променливи. Ако току-що сте го добавили, направете нов deploy (Clear cache and deploy site), за да го получат функциите.',
+      },
       android: { workflow: ANDROID_WORKFLOW, run: null, release: null },
       ios: { workflow: IOS_WORKFLOW, run: null, release: null },
       message:
-        'Add GITHUB_MOBILE_TOKEN on the server to enable native builds from the admin panel.',
+        'GITHUB_MOBILE_TOKEN липсва в сървърните променливи. Ако току-що сте го добавили, направете нов deploy (Clear cache and deploy site), за да го получат функциите.',
+    });
+  }
+
+  const repo = `${config.owner}/${config.repo}`;
+  const runsPageUrl = `${getRepositoryUrl(config)}/actions`;
+  const access = await checkRepositoryAccess(config);
+
+  if (!access.ok) {
+    console.error('Mobile build status access check failed:', access.status, access.message);
+
+    return NextResponse.json({
+      configured: true,
+      tokenSource: config.tokenSource,
+      repo,
+      runsPageUrl,
+      access,
+      android: { workflow: ANDROID_WORKFLOW, run: null, release: null },
+      ios: { workflow: IOS_WORKFLOW, run: null, release: null },
+      message: access.message,
     });
   }
 
@@ -41,8 +68,10 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       configured: true,
-      repo: `${config.owner}/${config.repo}`,
-      runsPageUrl: `${getRepositoryUrl(config)}/actions`,
+      tokenSource: config.tokenSource,
+      repo,
+      runsPageUrl,
+      access,
       android: {
         workflow: ANDROID_WORKFLOW,
         run: androidRun,
@@ -56,17 +85,17 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('Mobile build status error:', error?.message || error);
-    return NextResponse.json(
-      {
-        configured: true,
-        repo: `${config.owner}/${config.repo}`,
-        runsPageUrl: `${getRepositoryUrl(config)}/actions`,
-        android: { workflow: ANDROID_WORKFLOW, run: null, release: null },
-        ios: { workflow: IOS_WORKFLOW, run: null, release: null },
-        message:
-          'Could not read GitHub Actions status. Check that GITHUB_MOBILE_TOKEN has Actions and Contents read access.',
-      },
-      { status: 502 }
-    );
+
+    return NextResponse.json({
+      configured: true,
+      tokenSource: config.tokenSource,
+      repo,
+      runsPageUrl,
+      access,
+      android: { workflow: ANDROID_WORKFLOW, run: null, release: null },
+      ios: { workflow: IOS_WORKFLOW, run: null, release: null },
+      message:
+        'Could not read GitHub Actions status. Check that GITHUB_MOBILE_TOKEN has Actions and Contents read access.',
+    });
   }
 }

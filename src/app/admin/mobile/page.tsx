@@ -87,8 +87,10 @@ interface PlatformStatus {
 
 interface MobileStatus {
   configured: boolean;
+  tokenSource?: 'GITHUB_MOBILE_TOKEN' | 'GITHUB_TOKEN' | null;
   repo: string | null;
   runsPageUrl: string | null;
+  access?: { ok: boolean; status: number; message: string } | null;
   android: PlatformStatus;
   ios: PlatformStatus;
   message?: string;
@@ -500,6 +502,7 @@ export default function AdminMobilePage() {
   const docsUrl = status?.repo
     ? `https://github.com/${status.repo}/blob/main/docs/mobile-build.md`
     : null;
+  const githubReady = Boolean(status?.configured && status?.access?.ok);
 
   return (
     <div className="space-y-8">
@@ -545,20 +548,74 @@ export default function AdminMobilePage() {
         </div>
       </div>
 
-      {status && !status.configured ? (
+      {status ? (
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 text-xs',
+            !status.configured || status.access?.ok === false
+              ? 'border-rose-500/40 bg-rose-500/10'
+              : 'border-emerald-500/30 bg-emerald-500/10'
+          )}
+        >
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <span
+              className={cn(
+                'h-2 w-2 rounded-full',
+                !status.configured || status.access?.ok === false
+                  ? 'bg-rose-500'
+                  : 'bg-emerald-500'
+              )}
+            />
+            {!status.configured
+              ? 'Няма конфигурация'
+              : status.access?.ok === false
+                ? 'GitHub връзката е неуспешна'
+                : 'GitHub е свързан'}
+          </span>
+          {status.repo ? (
+            <span className="text-muted-foreground">
+              Repository: <code className="text-foreground">{status.repo}</code>
+            </span>
+          ) : null}
+          {status.tokenSource ? (
+            <span className="text-muted-foreground">
+              Токен: <code className="text-foreground">{status.tokenSource}</code>
+            </span>
+          ) : null}
+          <span className="text-muted-foreground">
+            {status.access?.ok === false
+              ? status.access.message
+              : 'Actions и Releases се четат успешно.'}
+          </span>
+        </div>
+      ) : null}
+
+      {status && (!status.configured || status.access?.ok === false) ? (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-            <div className="space-y-1 text-sm">
-              <p className="font-semibold">GitHub Actions не е свързан</p>
+            <div className="space-y-2 text-sm">
+              <p className="font-semibold">
+                {status.configured ? 'GitHub връзката не работи' : 'GitHub Actions не е свързан'}
+              </p>
               <p className="text-muted-foreground">
                 {status.message ||
                   'Добавете GITHUB_MOBILE_TOKEN в сървърните променливи, за да можете да стартирате build оттук.'}
               </p>
-              <p className="text-muted-foreground">
-                Нужен е fine-grained token с достъп до това repository и права
-                <strong> Actions: read/write</strong> и <strong>Contents: read</strong>.
-              </p>
+              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                <li>
+                  Променливата трябва да е налична за <strong>Functions</strong> (Netlify)
+                  или за Production (Vercel), не само за Builds.
+                </li>
+                <li>
+                  След добавяне на променливата направете нов deploy — функциите не
+                  виждат стари стойности.
+                </li>
+                <li>
+                  Нужен е fine-grained token за това repository с права
+                  <strong> Actions: read/write</strong> и <strong>Contents: read</strong>.
+                </li>
+              </ul>
             </div>
           </div>
         </div>
@@ -748,7 +805,7 @@ export default function AdminMobilePage() {
             <Button
               type="button"
               onClick={() => void handleBuild('android')}
-              disabled={!status?.configured || building !== null}
+              disabled={!githubReady || building !== null}
             >
               {building === 'android' ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -761,7 +818,7 @@ export default function AdminMobilePage() {
               type="button"
               variant="outline"
               onClick={() => void handleBuild('ios')}
-              disabled={!status?.configured || building !== null}
+              disabled={!githubReady || building !== null}
             >
               {building === 'ios' ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -774,7 +831,7 @@ export default function AdminMobilePage() {
               type="button"
               variant="secondary"
               onClick={() => void handleBuild('both')}
-              disabled={!status?.configured || building !== null}
+              disabled={!githubReady || building !== null}
             >
               {building === 'both' ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />

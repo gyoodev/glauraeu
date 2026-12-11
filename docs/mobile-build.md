@@ -91,6 +91,16 @@ Token-ът трябва да има:
 
 Не използвайте класически token с пълен достъп, ако не е нужно. Токенът остава само на сървъра — никога не се връща към браузъра.
 
+#### Ако панелът пише „GitHub Actions не е свързан“
+
+1. Уверете се, че променливата е добавена в **хостинга** (Netlify / Vercel), а не само в GitHub → Actions secrets. GitHub secrets се виждат само от workflow-ите, не и от сайта.
+2. В Netlify отворете **Site configuration → Environment variables** и проверете:
+   - контекстът е **Production** (не само Deploy previews / Branch deploys);
+   - за `GITHUB_MOBILE_TOKEN` е отметнат scope **Functions** (нужен е и **Builds**).
+3. Направете нов deploy: **Deploys → Trigger deploy → Clear cache and deploy site**. Променливи, добавени след последния deploy, не се виждат от вече качените функции.
+4. Уверете се, че token-ът е издаден за акаунта, който притежава repo-то, и че му е даден достъп до самото repository (не „All repositories“ на друг акаунт).
+5. Страницата `/admin/mobile` показва кой repository се чете, от коя променлива идва токенът и точния отговор на GitHub (401 / 403 / 404), което локализира проблема.
+
 ### 3.2 Android signing secrets
 
 В GitHub → **Settings → Secrets and variables → Actions** добавете:
