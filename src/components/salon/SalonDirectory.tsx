@@ -27,6 +27,10 @@ interface SalonDirectoryProps {
     initialRegularSalons: Salon[];
     categorizedServices: CategorizedService[];
     regionsAndCities: { region: string; cities: string[] }[];
+    /** Service category selected from the animated category bar / URL. */
+    initialCategory?: string;
+    /** When true, only salons with a currently active promotion are shown. */
+    initialPromo?: boolean;
 }
 
 export function SalonDirectory({
@@ -34,29 +38,44 @@ export function SalonDirectory({
     initialPromotedSalons,
     initialRegularSalons,
     categorizedServices,
-    regionsAndCities
+    regionsAndCities,
+    initialCategory,
+    initialPromo = false
 }: SalonDirectoryProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
   const [filters, setFilters] = useState({
     region: ALL_REGIONS_VALUE,
     location: ALL_CITIES_VALUE,
-    category: ALL_CATEGORIES_VALUE,
+    category: initialCategory ?? ALL_CATEGORIES_VALUE,
     serviceId: ALL_SERVICES_IN_CATEGORY_VALUE,
     minRating: DEFAULT_MIN_RATING,
     maxPrice: DEFAULT_MIN_PRICE,
   });
+  const [showPromoOnly, setShowPromoOnly] = useState(initialPromo);
   const [sortOrder, setSortOrder] = useState<string>('createdAt_desc');
+
+  // Keep the directory in sync when the user picks another category pill
+  // (the URL query changes without remounting this component).
+  useEffect(() => {
+    setFilters(prev => ({
+      ...prev,
+      category: initialCategory ?? ALL_CATEGORIES_VALUE,
+      serviceId: ALL_SERVICES_IN_CATEGORY_VALUE,
+    }));
+    setShowPromoOnly(initialPromo);
+  }, [initialCategory, initialPromo]);
 
   const hasActiveFilters = useMemo(() => {
     return searchTerm.trim() !== '' ||
+           showPromoOnly ||
            filters.region !== ALL_REGIONS_VALUE ||
            filters.location !== ALL_CITIES_VALUE ||
            filters.category !== ALL_CATEGORIES_VALUE ||
            filters.serviceId !== ALL_SERVICES_IN_CATEGORY_VALUE ||
            filters.minRating > DEFAULT_MIN_RATING ||
            filters.maxPrice > DEFAULT_MIN_PRICE;
-  }, [searchTerm, filters]);
+  }, [searchTerm, filters, showPromoOnly]);
 
   const findMostViewedSalon = useCallback((salons: Salon[], monthKey: string) => {
     if (!salons || salons.length === 0) {
@@ -138,6 +157,15 @@ export function SalonDirectory({
         salon.services?.some(service => service.price <= filters.maxPrice)
       );
     }
+    if (showPromoOnly) {
+      const now = Date.now();
+      tempSalons = tempSalons.filter(salon => {
+        const promotion = salon.promotion;
+        if (!promotion?.isActive || !promotion.expiresAt) return false;
+        const expiresAt = new Date(promotion.expiresAt).getTime();
+        return Number.isFinite(expiresAt) && expiresAt > now;
+      });
+    }
 
     // Apply sorting
     tempSalons.sort((a, b) => {
@@ -175,10 +203,19 @@ export function SalonDirectory({
     });
     
     return tempSalons;
-  }, [initialSalons, searchTerm, filters, sortOrder]);
+  }, [initialSalons, searchTerm, filters, sortOrder, showPromoOnly]);
 
   const handleFilterChange = (newFilters: Record<string, any>) => {
-    setFilters(prevFilters => ({ ...prevFilters, ...newFilters }));
+    setFilters(prevFilters => ({
+      ...prevFilters,
+      ...newFilters,
+      // The sidebar reports cleared filters as `undefined`; normalize them back
+      // to the sentinel values so `hasActiveFilters` stays accurate.
+      region: newFilters.region ?? ALL_REGIONS_VALUE,
+      location: newFilters.location ?? ALL_CITIES_VALUE,
+      category: newFilters.category ?? ALL_CATEGORIES_VALUE,
+      serviceId: newFilters.serviceId ?? ALL_SERVICES_IN_CATEGORY_VALUE,
+    }));
   };
 
   const handleClearSearch = () => {
@@ -193,6 +230,7 @@ export function SalonDirectory({
           onFilterChange={handleFilterChange} 
           regionsAndCities={regionsAndCities} 
           categorizedServices={categorizedServices}
+          defaultCategory={initialCategory}
         />
       </aside>
 
@@ -254,7 +292,7 @@ export function SalonDirectory({
               {filteredSalons.length > 0 ? (
                 <AnimeStaggerGrid
                   className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6"
-                  triggerKey={`${searchTerm}-${filters.region}-${filters.location}-${filters.category}-${sortOrder}-${filteredSalons.length}`}
+                  triggerKey={`${searchTerm}-${filters.region}-${filters.location}-${filters.category}-${filters.serviceId}-${showPromoOnly}-${sortOrder}-${filteredSalons.length}`}
                 >
                   {filteredSalons.map((salon) => (
                     <div key={salon.id} className="anime-grid-item h-full">
@@ -318,7 +356,7 @@ export function SalonDirectory({
 
                 <AnimeStaggerGrid
                   className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6"
-                  triggerKey={`${sortOrder}-${filteredSalons.length}`}
+                  triggerKey={`${sortOrder}-${showPromoOnly}-${filteredSalons.length}`}
                 >
                   {filteredSalons.map((salon) => (
                     <div key={salon.id} className="anime-grid-item h-full">

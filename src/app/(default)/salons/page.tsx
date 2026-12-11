@@ -1,17 +1,47 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import type { Salon } from '@/types';
 import { fetchApprovedSalons, getCachedSalonsSync } from '@/lib/salonsCache';
 import { SalonDirectory } from '@/components/salon/SalonDirectory';
 import { bulgarianRegionsAndCities, mockServices as allMockServices } from '@/lib/mock-data';
 import type { CategorizedService } from '@/components/salon/filter-sidebar';
 import { SalonDirectorySkeleton } from '@/components/salon/SalonDirectorySkeleton';
-import { Sparkles, Store } from 'lucide-react';
+import { Store } from 'lucide-react';
 import { AnimeGlowBackdrop } from '@/components/ui/AnimeGlowBackdrop';
 import { AnimeCategoryBar } from '@/components/salon/AnimeCategoryBar';
+import { resolveServiceCategory } from '@/lib/service-categories';
 
 export default function SalonsPage() {
+  const router = useRouter();
+  const [activeCategory, setActiveCategory] = useState('all');
+
+  // Read the category from the URL after hydration so the page can still be
+  // statically prerendered (using useSearchParams would force the whole page
+  // into client-side rendering and remove its server-rendered content).
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const category = new URLSearchParams(window.location.search).get('category');
+      setActiveCategory(category || 'all');
+    };
+
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
+
+  const serviceCategory = resolveServiceCategory(activeCategory);
+  const isPromo = activeCategory === 'promo';
+
+  const handleSelectCategory = (category: string) => {
+    setActiveCategory(category);
+    router.push(
+      category === 'all' ? '/salons' : `/salons?category=${encodeURIComponent(category)}`,
+      { scroll: false }
+    );
+  };
+
   const initialSync = getCachedSalonsSync();
   const [salons, setSalons] = useState<Salon[]>(initialSync || []);
   const [loading, setLoading] = useState(!initialSync);
@@ -82,7 +112,10 @@ export default function SalonsPage() {
           </p>
         </div>
 
-        <AnimeCategoryBar />
+        <AnimeCategoryBar
+          selectedCategory={activeCategory}
+          onSelectCategory={handleSelectCategory}
+        />
 
         {loading ? (
           <SalonDirectorySkeleton />
@@ -93,6 +126,8 @@ export default function SalonsPage() {
             initialRegularSalons={salons}
             categorizedServices={categorizedServices}
             regionsAndCities={bulgarianRegionsAndCities}
+            initialCategory={serviceCategory}
+            initialPromo={isPromo}
           />
         )}
       </div>

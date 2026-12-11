@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useRef, useEffect } from 'react';
-import { animate, stagger, remove } from 'animejs';
+import React from 'react';
+import { useRouter } from 'next/navigation';
 import { Scissors, Sparkles, Heart, Flame, Smile, Crown, Eye } from 'lucide-react';
 import { animatePop } from '@/lib/anime-utils';
 
@@ -24,39 +24,30 @@ export function AnimeCategoryBar({
   onSelectCategory,
   selectedCategory = 'all',
 }: AnimeCategoryBarProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el || typeof window === 'undefined') return;
-
-    const pills = el.querySelectorAll('.category-pill');
-
-    animate(pills, {
-      opacity: [0, 1],
-      scale: [0.8, 1],
-      translateY: [15, 0],
-      delay: stagger(40, { start: 150 }),
-      duration: 600,
-      ease: 'outBack',
-    });
-
-    return () => {
-      pills.forEach((p) => remove(p));
-    };
-  }, []);
+  const router = useRouter();
 
   const handlePillClick = (catId: string, e: React.MouseEvent<HTMLButtonElement>) => {
     animatePop(e.currentTarget);
+
     if (onSelectCategory) {
       onSelectCategory(catId);
+      return;
+    }
+
+    // Default behavior (used on /salons and anywhere else): navigate to the
+    // catalog. The catalog reads `category` from the URL and applies the
+    // matching service filter.
+    if (catId === 'all') {
+      router.push('/salons');
+    } else {
+      router.push(`/salons?category=${encodeURIComponent(catId)}`);
     }
   };
 
   return (
     <div className="w-full my-6 overflow-x-auto no-scrollbar py-2">
-      <div ref={containerRef} className="flex items-center gap-2.5 sm:gap-3 min-w-max px-1">
-        {CATEGORIES.map((cat) => {
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-max px-1">
+        {CATEGORIES.map((cat, index) => {
           const Icon = cat.icon;
           const isSelected = selectedCategory === cat.id;
 
@@ -65,7 +56,12 @@ export function AnimeCategoryBar({
               key={cat.id}
               type="button"
               onClick={(e) => handlePillClick(cat.id, e)}
-              className={`category-pill opacity-0 group relative flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition-all duration-300 border ${
+              aria-pressed={isSelected}
+              // The reveal is pure CSS (see globals.css) so the pills can never
+              // be left stuck at opacity 0 / non-interactive if JS is slow or an
+              // animation is cancelled by a StrictMode remount.
+              style={{ animationDelay: `${150 + index * 40}ms` }}
+              className={`category-pill category-pill-enter group relative flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold transition-all duration-300 border ${
                 isSelected
                   ? 'bg-primary text-primary-foreground border-primary shadow-md shadow-primary/25 scale-[1.03]'
                   : 'bg-card/70 hover:bg-card text-foreground/80 hover:text-foreground border-border/60 hover:border-primary/40 hover:shadow-sm'

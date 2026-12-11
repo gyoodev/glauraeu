@@ -165,6 +165,31 @@ html {
     -webkit-backdrop-filter: blur(12px);
   }
 
+  /* Category pills: CSS-only entrance so they are always visible/clickable.
+     `backwards` fill keeps the pre-animation (hidden) state during the delay
+     but releases the transform/opacity afterwards, so Tailwind hover/selected
+     transforms still work. */
+  @keyframes category-pill-in {
+    from {
+      opacity: 0;
+      transform: translateY(15px) scale(0.8);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .category-pill-enter {
+    animation: category-pill-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .category-pill-enter {
+      animation: none;
+    }
+  }
+
   .card-hover-lift {
     transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
   }

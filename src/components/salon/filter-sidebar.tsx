@@ -19,6 +19,8 @@ interface FilterSidebarProps {
   onFilterChange: (filters: Record<string, any>) => void;
   regionsAndCities: { region: string; cities: string[] }[];
   categorizedServices: CategorizedService[];
+  /** Category preselected from the category bar / URL query. */
+  defaultCategory?: string;
 }
 
 const ALL_REGIONS_VALUE = "--all-regions--";
@@ -28,11 +30,11 @@ const ALL_SERVICES_IN_CATEGORY_VALUE = "--all-services-in-category--";
 const DEFAULT_MIN_PRICE = 0;
 const DEFAULT_MAX_PRICE = 500;
 
-export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedServices }: FilterSidebarProps) {
+export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedServices, defaultCategory }: FilterSidebarProps) {
   const [region, setRegion] = useState(ALL_REGIONS_VALUE);
   const [city, setCity] = useState(ALL_CITIES_VALUE);
   const [availableCities, setAvailableCities] = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES_VALUE);
+  const [selectedCategory, setSelectedCategory] = useState(defaultCategory ?? ALL_CATEGORIES_VALUE);
   const [selectedServiceId, setSelectedServiceId] = useState(ALL_SERVICES_IN_CATEGORY_VALUE);
   const [rating, setRating] = useState([0]);
   const [maxPriceValue, setMaxPriceValue] = useState<[number]>([DEFAULT_MIN_PRICE]);
@@ -51,6 +53,11 @@ export function FilterSidebar({ onFilterChange, regionsAndCities, categorizedSer
   useEffect(() => {
     setSelectedServiceId(ALL_SERVICES_IN_CATEGORY_VALUE);
   }, [selectedCategory]);
+
+  // Reflect category changes coming from the category bar / URL query.
+  useEffect(() => {
+    setSelectedCategory(defaultCategory ?? ALL_CATEGORIES_VALUE);
+  }, [defaultCategory]);
 
   const servicesForSelectedCategory = selectedCategory === ALL_CATEGORIES_VALUE
     ? []
