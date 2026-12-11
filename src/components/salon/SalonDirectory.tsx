@@ -12,6 +12,7 @@ import { PromotedSalons } from '@/components/salon/PromotedSalons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AnimeStaggerGrid } from '@/components/ui/AnimeInteractive';
+import { serviceMatchesCategory } from '@/lib/service-categories';
 
 const DEFAULT_MIN_RATING = 0;
 const DEFAULT_MAX_PRICE = 500;
@@ -145,7 +146,7 @@ export function SalonDirectory({
         );
       } else {
         tempSalons = tempSalons.filter(salon =>
-          salon.services?.some(service => service.category === filters.category)
+          salon.services?.some(service => serviceMatchesCategory(service, filters.category))
         );
       }
     }
