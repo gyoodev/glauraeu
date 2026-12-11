@@ -10,6 +10,7 @@ import { PWAInstallBanner } from '@/components/layout/PWAInstallBanner';
 import { Header } from '@/components/layout/header';
 import { ClientFooter } from '@/components/layout/client-footer';
 import { GlauraAssistantBubble } from '@/components/ai/GlauraAssistantBubble';
+import { SiteChromeGate } from '@/components/layout/SiteChromeGate';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin', 'cyrillic-ext', 'latin-ext'],
@@ -51,15 +52,19 @@ export default function RootLayout({
         className={cn("min-h-screen bg-background font-sans antialiased text-foreground selection:bg-primary/20 selection:text-primary")}
         suppressHydrationWarning
       >
-        <Header />
+        <SiteChromeGate>
+          <Header />
+        </SiteChromeGate>
         <main className="flex-1 bg-background">
           {children}
         </main>
-        <ClientFooter />
+        <SiteChromeGate>
+          <ClientFooter />
+          <CookieConsentBanner />
+          <PWAInstallBanner />
+          <GlauraAssistantBubble />
+        </SiteChromeGate>
         <Toaster />
-        <CookieConsentBanner />
-        <PWAInstallBanner />
-        <GlauraAssistantBubble />
       </body>
     </html>
   );

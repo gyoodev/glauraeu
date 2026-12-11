@@ -42,16 +42,26 @@ export default function AdminBookingManagementPage() {
         const bookingsCollectionRef = collection(firestoreInstance, 'bookings');
         const q = query(bookingsCollectionRef, orderBy('createdAt', 'desc'));
         const bookingsSnapshot = await getDocs(q);
-        
+
+        // Several bookings can belong to the same client, so de-duplicate the
+        // profile lookups instead of issuing one Firestore read per booking.
+        const profileRequests = new Map<string, Promise<UserProfile | null>>();
+        const loadProfile = (userId: string) => {
+          const cached = profileRequests.get(userId);
+          if (cached) return cached;
+          const request = getUserProfile(userId).catch((profileError) => {
+            console.warn(`Could not fetch profile for userId ${userId}:`, profileError);
+            return null;
+          });
+          profileRequests.set(userId, request);
+          return request;
+        };
+
         const bookingsListPromises = bookingsSnapshot.docs.map(async (bookingDoc) => {
           const mappedBooking = mapBooking({ id: bookingDoc.id, ...bookingDoc.data() });
           let clientProfile: UserProfile | null = null;
           if (mappedBooking.userId) {
-            try {
-              clientProfile = await getUserProfile(mappedBooking.userId);
-            } catch (profileError) {
-              console.warn(`Could not fetch profile for userId ${mappedBooking.userId}:`, profileError);
-            }
+            clientProfile = await loadProfile(mappedBooking.userId);
           }
           return {
             ...mappedBooking,
